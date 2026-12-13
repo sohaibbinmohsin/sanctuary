@@ -285,7 +285,7 @@ export function LandingScreen() {
               <div className="dossier__header-left">
                 <h3>Operational Network</h3>
               </div>
-              <div className="dossier__count">07 Active Partners</div>
+              <div className="dossier__count">09 Active Partners</div>
             </div>
 
             <div className="dossier__list">
@@ -540,6 +540,80 @@ export function LandingScreen() {
                   <a
                     className="dossier__btn"
                     href="https://www.instagram.com/strayanimalsnust/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>Follow work</span>
+                    <ArrowSquareOut size={14} weight="bold" aria-hidden />
+                  </a>
+                </div>
+              </article>
+
+              <article className="dossier__row">
+                <div className="dossier__index">08</div>
+                <div className="dossier__org">
+                  <div className="dossier__logo">
+                    <img
+                      src="/partners/partner-benjis-legacy.png"
+                      alt="Benji's Legacy logo"
+                      width={44}
+                      height={44}
+                      loading="lazy"
+                    />
+                  </div>
+                  <div className="dossier__org-info">
+                    <h4>Benji's Legacy</h4>
+                    <div className="dossier__org-meta">
+                      <span className="scope-tag">Community</span>
+                      <span>Lahore</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="dossier__desc">
+                  Lahore community effort doing TNVR for street dogs and cats, and feeding
+                  community dogs.
+                </div>
+                <div className="dossier__action">
+                  <a
+                    className="dossier__btn"
+                    href="https://www.instagram.com/benjislegacy/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>Follow work</span>
+                    <ArrowSquareOut size={14} weight="bold" aria-hidden />
+                  </a>
+                </div>
+              </article>
+
+              <article className="dossier__row">
+                <div className="dossier__index">09</div>
+                <div className="dossier__org">
+                  <div className="dossier__logo">
+                    <img
+                      src="/partners/partner-chai-streeties.png"
+                      alt="Chai & Streeties logo"
+                      width={44}
+                      height={44}
+                      loading="lazy"
+                    />
+                  </div>
+                  <div className="dossier__org-info">
+                    <h4>Chai & Streeties</h4>
+                    <div className="dossier__org-meta">
+                      <span className="scope-tag">Campus</span>
+                      <span>University of Lahore</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="dossier__desc">
+                  Animal welfare club at the University of Lahore, working beyond rescue toward
+                  systemic change.
+                </div>
+                <div className="dossier__action">
+                  <a
+                    className="dossier__btn"
+                    href="https://www.instagram.com/chai.streeties.uol/"
                     target="_blank"
                     rel="noopener noreferrer"
                   >
