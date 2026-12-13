@@ -1130,6 +1130,8 @@
       .landing .dossier.reveal.is-visible .dossier__row:nth-child(5) { transition-delay: 280ms; }
       .landing .dossier.reveal.is-visible .dossier__row:nth-child(6) { transition-delay: 335ms; }
       .landing .dossier.reveal.is-visible .dossier__row:nth-child(7) { transition-delay: 390ms; }
+      .landing .dossier.reveal.is-visible .dossier__row:nth-child(8) { transition-delay: 445ms; }
+      .landing .dossier.reveal.is-visible .dossier__row:nth-child(9) { transition-delay: 500ms; }
 
       /* 6. Mohsin Project panel: aside badge slide-in */
       .landing .mohsin__panel.reveal .mohsin__logo--aside {
