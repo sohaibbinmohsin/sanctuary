@@ -99,7 +99,7 @@ describe('ReportDetailScreen Export PDF & Urdu dir=auto', () => {
     globalThis.URL.revokeObjectURL = vi.fn()
   })
 
-  it('shows Export PDF for admin, invokes exportCasePdf, and renders Urdu fields with dir="auto"', async () => {
+  it('shows Export PDF in dropdown for admin, invokes exportCasePdf, and renders Urdu fields with dir="auto"', async () => {
     render(
       <MemoryRouter initialEntries={['/reports/rep-1']}>
         <Routes>
@@ -108,11 +108,13 @@ describe('ReportDetailScreen Export PDF & Urdu dir=auto', () => {
       </MemoryRouter>,
     )
 
-    const btn = await screen.findByRole('button', { name: /Export PDF/i })
+    await screen.findByText('PR-2026-0042')
     expect(screen.getByText('زخمی کتا سڑک پر').closest('[dir="auto"]')).not.toBeNull()
     expect(screen.getByText('علی خان').closest('[dir="auto"]')).not.toBeNull()
     expect(screen.getByText('قانونی کارروائی').closest('[dir="auto"]')).not.toBeNull()
 
+    fireEvent.click(screen.getByRole('button', { name: /More stage actions/i }))
+    const btn = await screen.findByRole('button', { name: /Export PDF/i })
     fireEvent.click(btn)
     await waitFor(() => {
       expect(mockExportCasePdf).toHaveBeenCalledTimes(1)
@@ -137,6 +139,7 @@ describe('ReportDetailScreen Export PDF & Urdu dir=auto', () => {
     )
 
     await screen.findByText('PR-2026-0042')
+    fireEvent.click(screen.getByRole('button', { name: /More stage actions/i }))
     expect(screen.queryByRole('button', { name: /Export PDF/i })).not.toBeInTheDocument()
   })
 
@@ -155,12 +158,14 @@ describe('ReportDetailScreen Export PDF & Urdu dir=auto', () => {
       </MemoryRouter>,
     )
 
-    const btn = await screen.findByRole('button', { name: /Export PDF/i })
-    fireEvent.click(btn)
+    await screen.findByText('PR-2026-0042')
+    fireEvent.click(screen.getByRole('button', { name: /More stage actions/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /Export PDF/i }))
     expect(await screen.findByText(/2 photo\(s\) were unavailable offline/i)).toBeInTheDocument()
 
     mockExportCasePdf.mockRejectedValueOnce(new Error('PDF failed'))
-    fireEvent.click(btn)
+    fireEvent.click(screen.getByRole('button', { name: /More stage actions/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /Export PDF/i }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/PDF failed/i)
   })
 })

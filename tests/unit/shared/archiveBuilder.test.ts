@@ -7,6 +7,7 @@ vi.mock('@/features/photos/domain/photos', () => ({
   getLocalPhoto: vi.fn(async (id: string) =>
     id === 'local-1' ? new Blob(['local-bytes'], { type: 'image/jpeg' }) : null,
   ),
+  storeLocalPhoto: vi.fn(async () => undefined),
 }))
 
 vi.mock('@/features/ledger/domain/attachments', () => ({
@@ -29,6 +30,7 @@ describe('mediaFetch & archiveBuilder', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response(new Blob(['remote-bytes']), { status: 200 }))
       .mockRejectedValueOnce(new Error('Network offline'))
+      .mockRejectedValueOnce(new Error('Network offline'))
 
     const progressCalls: Array<[number, number]> = []
     const result = await fetchExportMedia(
@@ -40,7 +42,7 @@ describe('mediaFetch & archiveBuilder', () => {
       (done, total) => progressCalls.push([done, total]),
     )
 
-    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
     expect(result.files).toHaveLength(2)
     expect(result.files.map((f) => f.zipPath)).toEqual(['reports/PR-1.jpg', 'animals/A-2.jpg'])
     expect(result.skipped).toHaveLength(1)

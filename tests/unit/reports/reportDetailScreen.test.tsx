@@ -828,8 +828,8 @@ describe('ReportDetailScreen', () => {
         </MemoryRouter>,
       )
 
-      const shareBtn = await screen.findByRole('button', { name: /Share tracking link/i })
-      fireEvent.click(shareBtn)
+      fireEvent.click(await screen.findByRole('button', { name: /More stage actions/i }))
+      fireEvent.click(await screen.findByRole('button', { name: /Share tracking link/i }))
 
       const dialog = await screen.findByRole('dialog', { name: /Share public tracking link/i })
       expect(dialog).toBeInTheDocument()
@@ -840,8 +840,9 @@ describe('ReportDetailScreen', () => {
       expect(rpcMock).not.toHaveBeenCalled()
       expect(screen.queryByRole('dialog', { name: /Share public tracking link/i })).not.toBeInTheDocument()
 
-      // Re-open and confirm
-      fireEvent.click(shareBtn)
+      // Re-open dropdown and confirm
+      fireEvent.click(await screen.findByRole('button', { name: /More stage actions/i }))
+      fireEvent.click(await screen.findByRole('button', { name: /Share tracking link/i }))
       fireEvent.click(await screen.findByRole('button', { name: /Make public & copy link/i }))
 
       await waitFor(() => {
@@ -849,7 +850,23 @@ describe('ReportDetailScreen', () => {
           p_report_id: 'rep-priv',
         })
       })
-      expect(await screen.findByText(/\/report\/track\/PARC-R500/)).toBeInTheDocument()
+      expect(await screen.findByText(/Public tracking link copied to clipboard/i)).toBeInTheDocument()
+
+      // Now Stop sharing link should be available in the dropdown
+      fireEvent.click(await screen.findByRole('button', { name: /More stage actions/i }))
+      const stopBtn = await screen.findByRole('button', { name: /Stop sharing link/i })
+      fireEvent.click(stopBtn)
+
+      await waitFor(() => {
+        expect(rpcMock).toHaveBeenCalledWith('disable_report_public_tracking', {
+          p_report_id: 'rep-priv',
+        })
+      })
+      expect(await screen.findByText(/Public tracking link disabled/i)).toBeInTheDocument()
+
+      // Re-open dropdown: Stop sharing link should no longer be rendered
+      fireEvent.click(await screen.findByRole('button', { name: /More stage actions/i }))
+      expect(screen.queryByRole('button', { name: /Stop sharing link/i })).not.toBeInTheDocument()
     } finally {
       ;(supabase as any).rpc = prevRpc
     }

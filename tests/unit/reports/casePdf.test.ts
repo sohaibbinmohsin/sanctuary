@@ -126,4 +126,33 @@ describe('exportCasePdf', () => {
       globalThis.Image = OriginalImage
     }
   })
+
+  it('renders formatted disposition/fields, walk-in N/A, shelter logo, and Sanctuary footer accreditation', async () => {
+    const { createElement } = await import('react')
+    const { render, screen } = await import('@testing-library/react')
+    const { CasePdfTemplate, formatPdfDisposition, formatPdfField } = await import(
+      '@/features/reports/components/CasePdfTemplate'
+    )
+
+    expect(formatPdfDisposition('admitted_shelter')).toBe('Admitted')
+    expect(formatPdfField('walk_in')).toBe('Walk In')
+
+    render(
+      createElement(CasePdfTemplate, {
+        report: { ...sampleReport, intake_source: 'walk_in', disposition_type: 'admitted_shelter' },
+        orgName: 'PARC Lahore',
+        logoDataUrl: 'data:image/png;base64,AAA',
+        photos: [],
+        exportedAt: '2026-12-16T10:00:00Z',
+      }),
+    )
+
+    expect(screen.getByAltText('PARC Lahore')).toHaveAttribute('src', 'data:image/png;base64,AAA')
+    expect(screen.getByText('Walk In')).toBeInTheDocument()
+    expect(screen.getByText('Admitted')).toBeInTheDocument()
+    expect(screen.getAllByText('N/A')).toHaveLength(2)
+    expect(
+      screen.getByText('Sanctuary, a free software by The Mohsin Project Global'),
+    ).toBeInTheDocument()
+  })
 })

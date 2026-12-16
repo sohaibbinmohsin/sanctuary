@@ -1,4 +1,4 @@
-import { getLocalPhoto } from '@/features/photos/domain/photos'
+import { getLocalPhoto, storeLocalPhoto } from '@/features/photos/domain/photos'
 import { getLocalAttachment } from '@/features/ledger/domain/attachments'
 import { publicPhotoUrl } from '@/shared/lib/r2/upload'
 
@@ -29,6 +29,28 @@ function yieldToMain(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0))
 }
 
+async function fetchRemoteBlob(url: string): Promise<{ blob: Blob | null; reason: string }> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, { cache: 'no-store', mode: 'cors' })
+      if (res.ok) {
+        return { blob: await res.blob(), reason: '' }
+      }
+      if (res.status >= 400 && res.status < 500) {
+        return { blob: null, reason: `http_${res.status}` }
+      }
+    } catch (err) {
+      if (attempt === 1) {
+        return {
+          blob: null,
+          reason: err instanceof Error ? err.message : 'fetch_failed',
+        }
+      }
+    }
+  }
+  return { blob: null, reason: 'fetch_failed' }
+}
+
 export async function fetchExportMedia(
   items: ExportMediaItem[],
   onProgress?: (done: number, total: number) => void,
@@ -54,15 +76,11 @@ export async function fetchExportMedia(
     if (!blob && item.r2Key) {
       const url = publicPhotoUrl(item.r2Key)
       if (url) {
-        try {
-          const res = await fetch(url)
-          if (res.ok) {
-            blob = await res.blob()
-          } else {
-            reason = `http_${res.status}`
-          }
-        } catch (err) {
-          reason = err instanceof Error ? err.message : 'fetch_failed'
+        const fetched = await fetchRemoteBlob(url)
+        blob = fetched.blob
+        if (fetched.reason) reason = fetched.reason
+        if (blob && item.kind !== 'ledger') {
+          await storeLocalPhoto(item.id, blob).catch(() => {})
         }
       }
     }

@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { FacebookLogo, InstagramLogo, Globe } from '@phosphor-icons/react'
 import { useQuery } from '@powersync/react'
 import { useDb } from '@/shared/hooks/useDb'
 import {
@@ -76,6 +77,10 @@ export function SettingsScreen() {
   const [logoError, setLogoError] = useState<string | null>(null)
   const [partnerName, setPartnerName] = useState('')
   const [partnerNameError, setPartnerNameError] = useState<string | null>(null)
+  const [orgDescription, setOrgDescription] = useState('')
+  const [orgFacebookUrl, setOrgFacebookUrl] = useState('')
+  const [orgInstagramUrl, setOrgInstagramUrl] = useState('')
+  const [orgWebsiteUrl, setOrgWebsiteUrl] = useState('')
   const [currency, setCurrency] = useState<CurrencyCode>(member?.currency ?? 'PKR')
   const logoInputRef = useRef<HTMLInputElement>(null)
   const [publicBusy, setPublicBusy] = useState(false)
@@ -94,15 +99,23 @@ export function SettingsScreen() {
     logo_r2_key: string | null
     public_enabled: number | null
     public_slug: string | null
+    description: string | null
+    facebook_url: string | null
+    instagram_url: string | null
+    website_url: string | null
   }>(
     member?.orgId
-      ? `SELECT logo_r2_key, public_enabled, public_slug FROM organizations WHERE id = ?`
-      : `SELECT logo_r2_key, public_enabled, public_slug FROM organizations WHERE 0`,
+      ? `SELECT logo_r2_key, public_enabled, public_slug, description, facebook_url, instagram_url, website_url FROM organizations WHERE id = ?`
+      : `SELECT logo_r2_key, public_enabled, public_slug, description, facebook_url, instagram_url, website_url FROM organizations WHERE 0`,
     member?.orgId ? [member.orgId] : [],
   )
   const logoR2Key = orgRows?.[0]?.logo_r2_key ?? null
   const publicEnabled = orgRows?.[0]?.public_enabled === 1
   const publicSlug = orgRows?.[0]?.public_slug ?? null
+  const savedDescription = orgRows?.[0]?.description ?? ''
+  const savedFacebookUrl = orgRows?.[0]?.facebook_url ?? ''
+  const savedInstagramUrl = orgRows?.[0]?.instagram_url ?? ''
+  const savedWebsiteUrl = orgRows?.[0]?.website_url ?? ''
 
   async function reload() {
     if (!db || !member) return
@@ -169,20 +182,48 @@ export function SettingsScreen() {
     if (member?.orgName) setPartnerName(member.orgName)
   }, [member?.orgName])
 
-  async function onSavePartnerName() {
+  useEffect(() => {
+    setOrgDescription(savedDescription)
+  }, [savedDescription])
+
+  useEffect(() => {
+    setOrgFacebookUrl(savedFacebookUrl)
+  }, [savedFacebookUrl])
+
+  useEffect(() => {
+    setOrgInstagramUrl(savedInstagramUrl)
+  }, [savedInstagramUrl])
+
+  useEffect(() => {
+    setOrgWebsiteUrl(savedWebsiteUrl)
+  }, [savedWebsiteUrl])
+
+  async function onSavePartnerProfile() {
     if (!db || !member) return
-    const next = partnerName.trim()
-    if (!next) {
+    const nextName = partnerName.trim()
+    if (!nextName) {
       setPartnerNameError('Enter a partner name.')
       setPartnerName(member.orgName)
       return
     }
     setPartnerNameError(null)
-    if (next === member.orgName) return
-    await db.execute(`UPDATE organizations SET name = ? WHERE id = ?`, [
-      next,
-      member.orgId,
-    ])
+    const nextDesc = orgDescription.trim() || null
+    const nextFb = orgFacebookUrl.trim() || null
+    const nextInsta = orgInstagramUrl.trim() || null
+    const nextWebsite = orgWebsiteUrl.trim() || null
+    if (
+      nextName === member.orgName &&
+      (nextDesc ?? '') === savedDescription &&
+      (nextFb ?? '') === savedFacebookUrl &&
+      (nextInsta ?? '') === savedInstagramUrl &&
+      (nextWebsite ?? '') === savedWebsiteUrl
+    ) {
+      return
+    }
+    await db.execute(
+      `UPDATE organizations SET name = ?, description = ?, facebook_url = ?, instagram_url = ?, website_url = ? WHERE id = ?`,
+      [nextName, nextDesc, nextFb, nextInsta, nextWebsite, member.orgId],
+    )
   }
 
   async function onPickLogo(file: File | undefined) {
@@ -391,11 +432,11 @@ export function SettingsScreen() {
 
       <div className="panel stack" style={{ marginBottom: '1.25rem' }}>
         <SettingsCardHead
-          title="Partner name and logo"
-          description="Used on share images and your public page."
+          title="Partner profile & branding"
+          description="Shown on your public page, share images, and assigned rescue reports."
           editing={editingBranding}
           onToggle={() => {
-            if (editingBranding) void onSavePartnerName()
+            if (editingBranding) void onSavePartnerProfile()
             setEditingBranding((open) => !open)
           }}
         />
@@ -419,13 +460,71 @@ export function SettingsScreen() {
                   setPartnerName(e.target.value)
                   if (partnerNameError) setPartnerNameError(null)
                 }}
-                onBlur={() => void onSavePartnerName()}
+                onBlur={() => void onSavePartnerProfile()}
                 aria-label="Partner name"
               />
             </label>
             {partnerNameError ? (
               <p className="form-error">{partnerNameError}</p>
             ) : null}
+            <label className="stack" style={{ gap: '0.35rem' }}>
+              <span className="muted" style={{ fontSize: '0.875rem' }}>
+                About / description
+              </span>
+              <textarea
+                rows={3}
+                value={orgDescription}
+                disabled={!member}
+                placeholder="Brief summary of your rescue unit or shelter (shown on public tracking pages)."
+                onChange={(e) => setOrgDescription(e.target.value)}
+                onBlur={() => void onSavePartnerProfile()}
+                aria-label="Partner description"
+              />
+            </label>
+            <div className="row" style={{ gap: '0.75rem', flexWrap: 'wrap' }}>
+              <label className="stack" style={{ gap: '0.35rem', flex: '1 1 12rem' }}>
+                <span className="muted" style={{ fontSize: '0.875rem' }}>
+                  Facebook
+                </span>
+                <input
+                  type="url"
+                  value={orgFacebookUrl}
+                  disabled={!member}
+                  placeholder="https://www.facebook.com/..."
+                  onChange={(e) => setOrgFacebookUrl(e.target.value)}
+                  onBlur={() => void onSavePartnerProfile()}
+                  aria-label="Facebook URL"
+                />
+              </label>
+              <label className="stack" style={{ gap: '0.35rem', flex: '1 1 12rem' }}>
+                <span className="muted" style={{ fontSize: '0.875rem' }}>
+                  Instagram
+                </span>
+                <input
+                  type="url"
+                  value={orgInstagramUrl}
+                  disabled={!member}
+                  placeholder="https://www.instagram.com/..."
+                  onChange={(e) => setOrgInstagramUrl(e.target.value)}
+                  onBlur={() => void onSavePartnerProfile()}
+                  aria-label="Instagram URL"
+                />
+              </label>
+              <label className="stack" style={{ gap: '0.35rem', flex: '1 1 12rem' }}>
+                <span className="muted" style={{ fontSize: '0.875rem' }}>
+                  Website
+                </span>
+                <input
+                  type="url"
+                  value={orgWebsiteUrl}
+                  disabled={!member}
+                  placeholder="https://..."
+                  onChange={(e) => setOrgWebsiteUrl(e.target.value)}
+                  onBlur={() => void onSavePartnerProfile()}
+                  aria-label="Website URL"
+                />
+              </label>
+            </div>
             {logoUrl ? (
               <img
                 className="partner-logo-preview"
@@ -460,32 +559,77 @@ export function SettingsScreen() {
             {logoError ? <p className="form-error">{logoError}</p> : null}
           </>
         ) : (
-          <div className="settings-identity">
-            {logoUrl ? (
-              <img
-                className="settings-identity__mark"
-                src={logoUrl}
-                alt=""
-              />
-            ) : (
-              <div
-                className="settings-identity__mark settings-identity__mark--fallback"
-                aria-hidden
-              >
-                {partnerMark}
+          <div className="settings-identity__profile">
+            <div className="settings-identity">
+              {logoUrl ? (
+                <img
+                  className="settings-identity__mark"
+                  src={logoUrl}
+                  alt=""
+                />
+              ) : (
+                <div
+                  className="settings-identity__mark settings-identity__mark--fallback"
+                  aria-hidden
+                >
+                  {partnerMark}
+                </div>
+              )}
+              <div className="settings-identity__copy">
+                <p
+                  className={
+                    partnerDisplayName
+                      ? 'settings-identity__name'
+                      : 'settings-identity__name settings-identity__name--empty'
+                  }
+                >
+                  {partnerDisplayName || 'No partner name yet'}
+                </p>
               </div>
-            )}
-            <div className="settings-identity__copy">
-              <p
-                className={
-                  partnerDisplayName
-                    ? 'settings-identity__name'
-                    : 'settings-identity__name settings-identity__name--empty'
-                }
-              >
-                {partnerDisplayName || 'No partner name yet'}
-              </p>
             </div>
+            {savedDescription ? (
+              <p className="settings-identity__desc">{savedDescription}</p>
+            ) : null}
+            {savedFacebookUrl || savedInstagramUrl || savedWebsiteUrl ? (
+              <div className="settings-social-links" aria-label="Organization links">
+                {savedFacebookUrl ? (
+                  <a
+                    href={savedFacebookUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="settings-social-btn"
+                    aria-label="Facebook"
+                    title="Facebook"
+                  >
+                    <FacebookLogo size={18} weight="fill" aria-hidden />
+                  </a>
+                ) : null}
+                {savedInstagramUrl ? (
+                  <a
+                    href={savedInstagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="settings-social-btn"
+                    aria-label="Instagram"
+                    title="Instagram"
+                  >
+                    <InstagramLogo size={18} weight="fill" aria-hidden />
+                  </a>
+                ) : null}
+                {savedWebsiteUrl ? (
+                  <a
+                    href={savedWebsiteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="settings-social-btn"
+                    aria-label="Website"
+                    title="Website"
+                  >
+                    <Globe size={18} weight="bold" aria-hidden />
+                  </a>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         )}
       </div>

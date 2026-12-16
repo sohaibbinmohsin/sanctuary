@@ -29,6 +29,26 @@ function fmtDate(iso?: string | null): string {
   return d.toLocaleString()
 }
 
+export function formatPdfField(value?: string | null): string {
+  if (!value) return '—'
+  return value
+    .replace(/_/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .map((word) =>
+      word.toLowerCase() === 'doa'
+        ? 'DOA'
+        : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
+    )
+    .join(' ')
+}
+
+export function formatPdfDisposition(value?: string | null): string {
+  if (!value) return '—'
+  if (value === 'admitted_shelter') return 'Admitted'
+  return formatPdfField(value)
+}
+
 export function formatGroupBreakdown(raw: string | null | undefined): string | null {
   if (!raw) return null
   try {
@@ -72,6 +92,14 @@ export function CasePdfTemplate({
         ? [linkedAnimal]
         : []
   const groupSummary = formatGroupBreakdown(report.group_breakdown)
+  const isWalkIn = report.intake_source === 'walk_in'
+  const orgInitials = orgName
+    .trim()
+    .split(/\s+/)
+    .map((w) => w[0] ?? '')
+    .join('')
+    .slice(0, 3)
+    .toUpperCase()
 
   return (
     <div
@@ -104,9 +132,28 @@ export function CasePdfTemplate({
               <img
                 src={logoDataUrl}
                 alt={orgName}
-                style={{ width: '44px', height: '44px', objectFit: 'contain', borderRadius: '6px' }}
+                style={{ width: '48px', height: '48px', objectFit: 'contain', borderRadius: '8px' }}
               />
-            ) : null}
+            ) : (
+              <div
+                aria-hidden="true"
+                style={{
+                  width: '48px',
+                  height: '48px',
+                  borderRadius: '8px',
+                  backgroundColor: '#18181b',
+                  color: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontWeight: 700,
+                  fontSize: '15px',
+                  flexShrink: 0,
+                }}
+              >
+                {orgInitials || 'S'}
+              </div>
+            )}
             <div>
               <div style={{ fontSize: '18px', fontWeight: 700 }}>{orgName}</div>
               <div style={{ fontSize: '12px', color: '#52525b' }}>
@@ -119,7 +166,7 @@ export function CasePdfTemplate({
               {report.report_number}
             </div>
             <div style={{ fontSize: '12px', textTransform: 'uppercase', color: '#3f3f46' }}>
-              Status: {report.status}
+              Status: {formatPdfField(report.status)}
             </div>
           </div>
         </div>
@@ -128,13 +175,13 @@ export function CasePdfTemplate({
           Case Details
         </h2>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 16px' }}>
-          <div><strong>Category:</strong> {report.category || '—'}</div>
-          <div><strong>Species:</strong> {report.species || '—'}</div>
-          <div><strong>Life Stage:</strong> {report.life_stage || '—'}</div>
+          <div><strong>Category:</strong> {formatPdfField(report.category)}</div>
+          <div><strong>Species:</strong> {formatPdfField(report.species)}</div>
+          <div><strong>Life Stage:</strong> {formatPdfField(report.life_stage)}</div>
           <div><strong>Animal Count:</strong> {report.animal_count ?? 1}</div>
-          <div><strong>Intake Source:</strong> {report.intake_source || '—'}</div>
-          <div><strong>Transport:</strong> {report.transport_type || '—'}</div>
-          <div><strong>Disposition:</strong> {report.disposition_type || '—'}</div>
+          <div><strong>Intake Source:</strong> {formatPdfField(report.intake_source)}</div>
+          <div><strong>Transport:</strong> {formatPdfField(report.transport_type)}</div>
+          <div><strong>Disposition:</strong> {formatPdfDisposition(report.disposition_type)}</div>
           <div><strong>Created:</strong> {fmtDate(report.created_at)}</div>
         </div>
         <div style={{ marginTop: '8px' }}>
@@ -218,8 +265,8 @@ export function CasePdfTemplate({
         </h2>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 16px' }}>
           <div><strong>Logged:</strong> {fmtDate(report.stage_logged_at)}</div>
-          <div><strong>Accepted:</strong> {fmtDate(report.stage_accepted_at)}</div>
-          <div><strong>Dispatched:</strong> {fmtDate(report.stage_dispatched_at)}</div>
+          <div><strong>Accepted:</strong> {isWalkIn ? 'N/A' : fmtDate(report.stage_accepted_at)}</div>
+          <div><strong>Dispatched:</strong> {isWalkIn ? 'N/A' : fmtDate(report.stage_dispatched_at)}</div>
           <div><strong>Attended:</strong> {fmtDate(report.stage_attended_at)}</div>
         </div>
       </div>
@@ -238,7 +285,7 @@ export function CasePdfTemplate({
               >
                 <div><strong>Code:</strong> {animal.shelter_code}</div>
                 <div><strong>Name:</strong> <span dir="auto">{animal.name || '—'}</span></div>
-                <div><strong>Species:</strong> {animal.species}</div>
+                <div><strong>Species:</strong> {formatPdfField(animal.species)}</div>
                 <div><strong>Status:</strong> {animal.status_label || '—'}</div>
               </div>
             ))}
@@ -248,7 +295,7 @@ export function CasePdfTemplate({
 
       {/* Attached Photos */}
       {photos.length > 0 ? (
-        <div data-pdf-section="photos" style={{ backgroundColor: '#ffffff' }}>
+        <div data-pdf-section="photos" style={{ backgroundColor: '#ffffff', marginBottom: '16px' }}>
           <h2 style={{ fontSize: '14px', fontWeight: 700, margin: '0 0 8px', borderBottom: '1px solid #e4e4e7', paddingBottom: '4px' }}>
             Attached Photos ({photos.length})
           </h2>
@@ -288,6 +335,22 @@ export function CasePdfTemplate({
           </div>
         </div>
       ) : null}
+
+      {/* Footer Accreditation */}
+      <div
+        data-pdf-section="footer"
+        style={{
+          borderTop: '1px solid #e4e4e7',
+          paddingTop: '10px',
+          marginTop: '16px',
+          fontSize: '11px',
+          color: '#71717a',
+          textAlign: 'center',
+          backgroundColor: '#ffffff',
+        }}
+      >
+        Sanctuary, a free software by The Mohsin Project Global
+      </div>
     </div>
   )
 }

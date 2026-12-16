@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { Camera, FirstAid, MapPin, Phone, LockKey, User, Scales, XCircle, Compass, Copy, Check, ArrowsOutSimple, X } from '@phosphor-icons/react'
 import { useDb } from '@/shared/hooks/useDb'
+import { supabase } from '@/shared/lib/supabase'
 import {
   type RescueReport,
   type ReportPhoto,
@@ -67,9 +68,40 @@ export function ReportFactsGrid({ report }: ReportFactsGridProps) {
   }, [report.latitude, report.longitude])
 
   const loadPhotos = useCallback(async () => {
-    if (!db || !report.id) return
+    if (!report.id) return
     try {
-      const items = await getPhotosForReport(db, report.id)
+      let items = db ? await getPhotosForReport(db, report.id) : []
+      if (items.length === 0) {
+        const inlinePhotos = (report as RescueReport & { photos?: Array<{ id: string; r2_key: string | null; created_at?: string }> }).photos
+        if (Array.isArray(inlinePhotos) && inlinePhotos.length > 0) {
+          items = inlinePhotos.map((p) => ({
+            id: p.id,
+            org_id: report.org_id ?? '',
+            report_id: report.id,
+            r2_key: p.r2_key ?? '',
+            local_only: 0,
+            upload_state: 'uploaded',
+            created_at: p.created_at ?? null,
+          }))
+        } else if (typeof supabase?.from === 'function') {
+          const { data: remotePhotos } = await supabase
+            .from('report_photos')
+            .select('id, org_id, report_id, r2_key, local_only, upload_state, created_at')
+            .eq('report_id', report.id)
+            .order('created_at', { ascending: true })
+          if (Array.isArray(remotePhotos) && remotePhotos.length > 0) {
+            items = remotePhotos.map((p: any) => ({
+              id: p.id,
+              org_id: p.org_id ?? '',
+              report_id: p.report_id,
+              r2_key: p.r2_key ?? '',
+              local_only: p.local_only ? 1 : 0,
+              upload_state: p.upload_state ?? 'uploaded',
+              created_at: p.created_at ?? null,
+            }))
+          }
+        }
+      }
       setPhotos(items)
       const urls: Record<string, string> = {}
       for (const p of items) {
@@ -87,7 +119,7 @@ export function ReportFactsGrid({ report }: ReportFactsGridProps) {
     } catch (err) {
       console.error('Failed to load report photos', err)
     }
-  }, [db, report.id])
+  }, [db, report])
 
   useEffect(() => {
     void loadPhotos()
@@ -156,6 +188,17 @@ export function ReportFactsGrid({ report }: ReportFactsGridProps) {
                     <img
                       src={url}
                       alt={`Proof photo ${index + 1}`}
+                      onError={(e) => {
+                        const img = e.currentTarget
+                        if (img.dataset.retried) return
+                        img.dataset.retried = '1'
+                        const pub = p.r2_key ? publicPhotoUrl(p.r2_key) : null
+                        if (pub && img.src !== pub) {
+                          img.src = pub
+                        } else if (pub) {
+                          img.src = `${pub}${pub.includes('?') ? '&' : '?'}t=${Date.now()}`
+                        }
+                      }}
                       style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                     />
                   </button>
