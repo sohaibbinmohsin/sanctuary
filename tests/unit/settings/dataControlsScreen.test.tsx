@@ -61,7 +61,7 @@ describe('DataControlsScreen & SettingsScreen Data Controls link', () => {
     expect(screen.queryByRole('button', { name: /export/i })).not.toBeInTheDocument()
   })
 
-  it('renders export builder controls, conditional status filters, and triggers export for admin', async () => {
+  it('defaults to clean Full Backup mode and triggers full zip export without clutter', async () => {
     mockRunExport.mockImplementation(async (_db, _ctx, _opts, onProgress) => {
       onProgress?.({ phase: 'Fetching media 1 / 2…', done: 1, total: 2 })
       return {
@@ -72,16 +72,44 @@ describe('DataControlsScreen & SettingsScreen Data Controls link', () => {
       }
     })
 
-    const createObjUrl = vi.fn(() => 'blob:mock')
-    const revokeObjUrl = vi.fn()
-    globalThis.URL.createObjectURL = createObjUrl
-    globalThis.URL.revokeObjectURL = revokeObjUrl
+    globalThis.URL.createObjectURL = vi.fn(() => 'blob:mock')
+    globalThis.URL.revokeObjectURL = vi.fn()
 
     render(
       <MemoryRouter>
         <DataControlsScreen />
       </MemoryRouter>,
     )
+
+    expect(screen.queryByLabelText(/Report status/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Animals/i)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Download full backup/i }))
+
+    await waitFor(() => {
+      expect(mockRunExport).toHaveBeenCalledTimes(1)
+      expect(screen.getByText(/Export complete/i)).toBeInTheDocument()
+    })
+  })
+
+  it('reveals format-first options in Custom Export mode and hides unrelated datasets for Reports Excel', async () => {
+    mockRunExport.mockResolvedValue({
+      blob: new Blob(['xlsx']),
+      filename: 'sanctuary-reports-2026-12-16.xlsx',
+      skippedMedia: [],
+      counts: { reports: 2 },
+    })
+
+    globalThis.URL.createObjectURL = vi.fn(() => 'blob:mock')
+    globalThis.URL.revokeObjectURL = vi.fn()
+
+    render(
+      <MemoryRouter>
+        <DataControlsScreen />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Custom Export/i }))
 
     expect(screen.getByLabelText(/Rescue Reports/i)).toBeChecked()
     expect(screen.getByLabelText(/^Animals/i)).toBeChecked()
@@ -94,11 +122,25 @@ describe('DataControlsScreen & SettingsScreen Data Controls link', () => {
     fireEvent.click(screen.getByLabelText(/^Animals/i))
     expect(screen.queryByLabelText(/Animal status/i)).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /Export archive/i }))
+    // Switching to Reports Excel hides unrelated dataset checkboxes & media toggle
+    fireEvent.click(screen.getByLabelText(/Reports Excel \(\.xlsx\)/i))
+    expect(screen.queryByLabelText(/Ledger/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Include photos/i)).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/Report status/i)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Export Reports Excel/i }))
 
     await waitFor(() => {
       expect(mockRunExport).toHaveBeenCalledTimes(1)
-      expect(screen.getByText(/Export complete/i)).toBeInTheDocument()
+    })
+    const [, , exportOpts] = mockRunExport.mock.calls[0]
+    expect(exportOpts.format).toBe('xlsx')
+    expect(exportOpts.datasets).toEqual({
+      reports: true,
+      animals: false,
+      treatments: false,
+      ledger: false,
+      checklists: false,
     })
   })
 
