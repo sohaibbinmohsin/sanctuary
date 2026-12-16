@@ -80,6 +80,24 @@ export async function requestSignedUpload(
   return (await res.json()) as SignedUpload
 }
 
+export async function requestPublicReportUpload(
+  key: string,
+): Promise<SignedUpload> {
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+  if (!supabaseUrl) {
+    throw new Error('VITE_SUPABASE_URL is not set')
+  }
+  const res = await fetch(`${supabaseUrl}/functions/v1/r2-sign`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key, action: 'public-upload' }),
+  })
+  if (!res.ok) {
+    throw new Error(`Public signed URL request failed: ${res.status}`)
+  }
+  return (await res.json()) as SignedUpload
+}
+
 /** Ask the edge function to delete the object in R2 (server-side). */
 export async function requestR2Delete(key: string): Promise<void> {
   const res = await callR2Sign({ key, action: 'delete' })

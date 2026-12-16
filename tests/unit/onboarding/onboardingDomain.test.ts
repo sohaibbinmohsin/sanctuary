@@ -58,7 +58,7 @@ describe('Onboarding domain', () => {
           e.params?.[0] === 'Safe Haven Sanctuary' &&
           e.params?.[1] === 'SHS' &&
           e.params?.[2] === 'PKR' &&
-          e.params?.[3] === 'org-123',
+          e.params?.[5] === 'org-123',
       ),
     ).toBe(true)
     expect(executedSql.some((e) => e.sql.includes('DELETE FROM animal_statuses WHERE org_id = ?'))).toBe(true)
@@ -103,7 +103,7 @@ describe('Onboarding domain', () => {
           e.params?.[0] === 'Paws Rescue' &&
           e.params?.[1] === 'PAW' &&
           e.params?.[2] === 'PKR' &&
-          e.params?.[3] === 'org-123',
+          e.params?.[5] === 'org-123',
       ),
     ).toBe(true)
   })
@@ -145,7 +145,7 @@ describe('Onboarding domain', () => {
           e.params?.[0] === 'Global Shelter' &&
           e.params?.[1] === 'GS' &&
           e.params?.[2] === 'USD' &&
-          e.params?.[3] === 'org-456',
+          e.params?.[5] === 'org-456',
       ),
     ).toBe(true)
   })

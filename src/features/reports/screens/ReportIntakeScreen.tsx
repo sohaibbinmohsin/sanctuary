@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from 'react'
+import { useState, useEffect, useRef, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Check, X, Camera, Crosshair, MapPin, Compass, CircleNotch, Trash } from '@phosphor-icons/react'
 import { useDb } from '@/shared/hooks/useDb'
@@ -121,7 +121,15 @@ export function ReportIntakeScreen() {
   const [animalCount, setAnimalCount] = useState<number>(1)
   const [lifeStage, setLifeStage] = useState<'adult' | 'child'>('adult')
   const [chiefComplaint, setChiefComplaint] = useState('')
-  const [city, setCity] = useState('Lahore')
+  const defaultOrgCity = member?.serviceCities?.[0] || 'Lahore'
+  const [city, setCity] = useState(defaultOrgCity)
+  const cityEditedRef = useRef(false)
+
+  useEffect(() => {
+    if (!isEditMode && !cityEditedRef.current && member?.serviceCities?.[0]) {
+      setCity(member.serviceCities[0])
+    }
+  }, [isEditMode, member?.serviceCities])
   const [locationArea, setLocationArea] = useState('')
   const [locationLandmark, setLocationLandmark] = useState('')
   const [latitude, setLatitude] = useState<number | null>(null)
@@ -1338,6 +1346,7 @@ export function ReportIntakeScreen() {
             placeholder="e.g. Lahore, Karachi, Islamabad"
             value={city}
             onChange={(val) => {
+              cityEditedRef.current = true
               setCity(val)
               if (error) setError(null)
             }}

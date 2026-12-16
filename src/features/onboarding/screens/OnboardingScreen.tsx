@@ -32,6 +32,10 @@ export function OnboardingScreen() {
   const [initials, setInitials] = useState(member?.orgInitials ?? '')
   const [currency, setCurrency] = useState(member?.currency ?? 'PKR')
   const [logoFile, setLogoFile] = useState<File | null>(null)
+  const [acceptsReports, setAcceptsReports] = useState(true)
+  const [serviceCities, setServiceCities] = useState<string[]>(() =>
+    member?.serviceCities?.length ? member.serviceCities : ['Lahore'],
+  )
   const [statuses, setStatuses] = useState<StatusDraft[]>(() =>
     DEFAULT_ONBOARDING_STATUSES.map((s) => ({ ...s, id: crypto.randomUUID() })),
   )
@@ -106,6 +110,8 @@ export function OnboardingScreen() {
         initials,
         currency,
         logoFile,
+        acceptsReports,
+        serviceCities,
         statuses,
         categories,
       })
@@ -181,9 +187,13 @@ export function OnboardingScreen() {
                 name={name}
                 initials={initials}
                 logoFile={logoFile}
+                acceptsReports={acceptsReports}
+                serviceCities={serviceCities}
                 onNameChange={setName}
                 onInitialsChange={setInitials}
                 onLogoFileChange={setLogoFile}
+                onAcceptsReportsChange={setAcceptsReports}
+                onServiceCitiesChange={setServiceCities}
                 onNext={() => setCurrentStep(2)}
               />
             )}

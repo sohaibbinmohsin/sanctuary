@@ -14,8 +14,10 @@ import {
   MagnifyingGlass,
   Scales,
   Skull,
+  ShareNetwork,
 } from '@phosphor-icons/react'
 import { useDb } from '@/shared/hooks/useDb'
+import { supabase } from '@/shared/lib/supabase'
 import { useCurrentMember } from '@/shared/hooks/useCurrentMember'
 import {
   getRescueReportById,
@@ -52,6 +54,9 @@ export function ReportDetailScreen() {
   const [isLegalModalOpen, setIsLegalModalOpen] = useState(false)
   const [isLegalEditingOnly, setIsLegalEditingOnly] = useState(false)
   const [isDismissModalOpen, setIsDismissModalOpen] = useState(false)
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false)
+  const [shareLoading, setShareLoading] = useState(false)
+  const [sharedTrackUrl, setSharedTrackUrl] = useState<string | null>(null)
 
   const dropdownRef = useRef<HTMLDivElement>(null)
 
@@ -735,10 +740,105 @@ export function ReportDetailScreen() {
         </div>
 
         {/* Case Header: Unboxed Report ID with Centered Status Badge in the same row */}
-        <div className="case-detail-header-unboxed">
+        <div className="case-detail-header-unboxed" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
           <h1 className="case-hero-id">{report.report_number}</h1>
           <span className={statusBadgeClass}>{statusBadgeLabel}</span>
+          <button
+            type="button"
+            className="quick-call-mini-btn"
+            onClick={() => {
+              const trackPath = `/report/track/${report.report_number}`
+              const fullUrl = `${window.location.origin}${trackPath}`
+              if ((report as any).is_public_trackable) {
+                navigator.clipboard?.writeText(fullUrl).catch(() => {})
+                setSharedTrackUrl(fullUrl)
+              } else {
+                setIsShareModalOpen(true)
+              }
+            }}
+          >
+            <ShareNetwork size={14} weight="bold" aria-hidden />
+            <span>Share tracking link</span>
+          </button>
         </div>
+        {sharedTrackUrl ? (
+          <p className="field__hint" style={{ marginTop: '-0.5rem', marginBottom: '0.75rem' }}>
+            Public tracking link: <span className="font-mono">{sharedTrackUrl}</span>
+          </p>
+        ) : null}
+
+        {isShareModalOpen ? (
+          <div
+            className="map-lightbox-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Share public tracking link"
+            onClick={() => setIsShareModalOpen(false)}
+          >
+            <div
+              className="panel stack"
+              style={{ maxWidth: '28rem', width: '100%' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Share public tracking link?</h2>
+              <p className="muted" style={{ margin: 0 }}>
+                Making this report shareable will make its case summary (status, location, photos, and masked reporter details) publicly viewable by anyone with the link.
+              </p>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  className="btn btn--secondary"
+                  onClick={() => setIsShareModalOpen(false)}
+                  disabled={shareLoading}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  disabled={shareLoading}
+                  onClick={async () => {
+                    setShareLoading(true)
+                    try {
+                      if (typeof supabase?.rpc === 'function') {
+                        const { error: rpcError } = await supabase.rpc(
+                          'enable_report_public_tracking',
+                          { p_report_id: report.id },
+                        )
+                        if (rpcError) throw new Error(rpcError.message)
+                      }
+                      if (db) {
+                        await db
+                          .execute(
+                            `UPDATE rescue_reports SET is_public_trackable = 1 WHERE id = ?`,
+                            [report.id],
+                          )
+                          .catch(() => {})
+                      }
+                      const fullUrl = `${window.location.origin}/report/track/${report.report_number}`
+                      navigator.clipboard?.writeText(fullUrl).catch(() => {})
+                      setSharedTrackUrl(fullUrl)
+                      setReport((prev) =>
+                        prev ? ({ ...prev, is_public_trackable: 1 } as any) : prev,
+                      )
+                      setIsShareModalOpen(false)
+                    } catch (err) {
+                      setError(
+                        err instanceof Error
+                          ? err.message
+                          : 'Could not enable public tracking.',
+                      )
+                    } finally {
+                      setShareLoading(false)
+                    }
+                  }}
+                >
+                  {shareLoading ? 'Enabling...' : 'Make public & copy link'}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         {/* Lifecycle Stepper */}
         <ReportPipelineTracker

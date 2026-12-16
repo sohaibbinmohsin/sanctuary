@@ -1,19 +1,13 @@
 import { useState, useEffect, useCallback, useRef, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Check, X } from '@phosphor-icons/react'
-import { useDb } from '@/shared/hooks/useDb'
-import {
-  generateReportNumber,
-  createRescueReport,
-  addReportPhoto,
-} from '@/features/reports/domain/rescueReports'
+import { compressImage, requestPublicReportUpload } from '@/shared/lib/r2/upload'
 import {
   useReportDraft,
   INITIAL_DRAFT,
   type ReportDraftState,
 } from '@/features/reports/hooks/useReportDraft'
 import { useReporterProfile } from '@/features/reports/hooks/useReporterProfile'
-import { useCurrentMember } from '@/shared/hooks/useCurrentMember'
 import {
   PublicReportStepLocation,
   type PublicPhotoItem,
@@ -31,10 +25,8 @@ export interface PublicReportScreenProps {
 export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScreenProps = {}) {
   useReportSeo()
   const navigate = useNavigate()
-  const db = useDb()
-  const { member } = useCurrentMember()
-  const targetOrgId = member?.orgId || 'sanctuary-public'
-  const orgInitials = member?.orgInitials || 'Sanctuary'
+  const targetOrgId = 'sanctuary-public'
+  const orgInitials = 'Sanctuary'
   const { lang, toggleLang, isRtl, t } = useReportLanguage()
   const { draft, updateDraft, clearDraft } = useReportDraft()
   const { profile, saveProfile } = useReporterProfile()
@@ -202,12 +194,7 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
 
     try {
       let reportNumber = stableReportNumberRef.current
-      if (db) {
-        try {
-          const gen = await generateReportNumber(db, orgInitials)
-          if (gen) reportNumber = gen
-        } catch {}
-      }
+      let savedReportId: string = crypto.randomUUID()
 
       const fallbackComplaint =
         draft.category === 'cruelty'
@@ -222,46 +209,67 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
             ? `Bird (${draft.avianSubtype})`
             : draft.speciesPreset || 'Rescue Animal'
 
-      let savedReport = null
-      if (db) {
-        try {
-          savedReport = await createRescueReport(db, {
-            orgId: targetOrgId,
-            reportNumber,
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+      if (supabaseUrl) {
+        const uploadedPhotoKeys: string[] = []
+        const draftUploadId = crypto.randomUUID()
+        for (const item of photos) {
+          if (!item.blob) continue
+          try {
+            let compressed: Blob = item.blob
+            try {
+              compressed = await compressImage(item.blob)
+            } catch {
+              // Fall back to original blob when canvas/createImageBitmap is unavailable
+            }
+            const photoId = crypto.randomUUID()
+            const key = `public/reports/${draftUploadId}/${photoId}.jpg`
+            const { uploadUrl, publicUrl } = await requestPublicReportUpload(key)
+            if (uploadUrl && !uploadUrl.includes('mock=upload')) {
+              const put = await fetch(uploadUrl, {
+                method: 'PUT',
+                body: compressed,
+              })
+              if (!put.ok) {
+                throw new Error(`Photo upload failed: ${put.status}`)
+              }
+            }
+            uploadedPhotoKeys.push(publicUrl || key)
+          } catch (photoErr) {
+            console.warn('Could not upload public report photo:', photoErr)
+          }
+        }
+
+        const res = await fetch(`${supabaseUrl}/functions/v1/submit-public-report`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            honeypot: honeypotValue,
             category: draft.category,
             species: effectiveSpecies,
             lifeStage: draft.intakeCountMode === 'litter' ? null : draft.lifeStage,
+            animalCount: draft.animalCount,
+            groupBreakdown: draft.groupBreakdown || null,
             chiefComplaint: effectiveComplaint,
             city: draft.city,
             locationArea: draft.locationArea,
             locationLandmark: draft.locationLandmark || null,
             latitude: draft.latitude,
             longitude: draft.longitude,
-            reporterName: draft.reporterName || null,
-            reporterPhone: draft.reporterPhone || null,
-            reporterCnic: draft.reporterCnic || null,
-            intakeSource: 'citizen',
-            animalCount: draft.animalCount,
-            groupBreakdown: draft.groupBreakdown || null,
-          })
-          if (savedReport && photos.length > 0) {
-            for (const item of photos) {
-              if (item.blob) {
-                try {
-                  await addReportPhoto(db, {
-                    orgId: targetOrgId,
-                    reportId: savedReport.id,
-                    blob: item.blob,
-                  })
-                } catch (photoErr) {
-                  console.warn('Could not attach photo to report:', photoErr)
-                }
-              }
-            }
-          }
-        } catch (dbErr) {
-          console.warn('Could not persist report to local database:', dbErr)
+            reporterName: draft.reporterName,
+            reporterPhone: draft.reporterPhone,
+            reporterCnic: draft.reporterCnic,
+            photoKeys: uploadedPhotoKeys,
+          }),
+        })
+
+        if (!res.ok) {
+          const errPayload = await res.json().catch(() => ({}))
+          throw new Error(errPayload.error || `Failed to submit report (${res.status})`)
         }
+        const result = (await res.json()) as { id?: string; reportNumber?: string }
+        if (result.id) savedReportId = result.id
+        if (result.reportNumber) reportNumber = result.reportNumber
       }
 
       const now = new Date().toISOString()
@@ -271,7 +279,7 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
       }))
 
       const fallbackReport = {
-        id: crypto.randomUUID(),
+        id: savedReportId,
         org_id: targetOrgId,
         report_number: reportNumber,
         category: draft.category || 'sick_injured',
@@ -298,7 +306,7 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
       }
 
       const reportToCache = {
-        ...(savedReport || fallbackReport),
+        ...fallbackReport,
         group_breakdown: draft.groupBreakdown || null,
         ai_analysis: draft.aiAnalysis || null,
         photos: photoPayload,

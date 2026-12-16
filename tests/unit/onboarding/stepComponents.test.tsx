@@ -7,6 +7,7 @@ import { StepLedger } from '@/features/onboarding/components/StepLedger'
 import {
   DEFAULT_ONBOARDING_STATUSES,
   DEFAULT_ONBOARDING_CATEGORIES,
+  commitOnboarding,
 } from '@/features/onboarding/domain/onboarding'
 
 describe('OnboardingProgress', () => {
@@ -518,5 +519,104 @@ describe('StepLedger', () => {
     const usdOption = screen.getByRole('option', { name: 'US Dollar' })
     fireEvent.click(usdOption)
     expect(onCurrencyChange).toHaveBeenCalledWith('USD')
+  })
+})
+
+describe('Onboarding rescue case acceptance & service cities', () => {
+  it('renders rescue case question in StepIdentity and shows ServiceCitiesPicker when Yes is selected', () => {
+    const onAcceptsReportsChange = vi.fn()
+    const onServiceCitiesChange = vi.fn()
+
+    const { rerender } = render(
+      <StepIdentity
+        name="Safe Haven"
+        initials="SH"
+        logoFile={null}
+        acceptsReports={false}
+        serviceCities={[]}
+        onAcceptsReportsChange={onAcceptsReportsChange}
+        onServiceCitiesChange={onServiceCitiesChange}
+        onNameChange={vi.fn()}
+        onInitialsChange={vi.fn()}
+        onLogoFileChange={vi.fn()}
+        onNext={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.getByText(/Will your organization accept rescue cases/i),
+    ).toBeInTheDocument()
+    const yesBtn = screen.getByRole('button', { name: 'Yes' })
+    fireEvent.click(yesBtn)
+    expect(onAcceptsReportsChange).toHaveBeenCalledWith(true)
+
+    rerender(
+      <StepIdentity
+        name="Safe Haven"
+        initials="SH"
+        logoFile={null}
+        acceptsReports={true}
+        serviceCities={[]}
+        onAcceptsReportsChange={onAcceptsReportsChange}
+        onServiceCitiesChange={onServiceCitiesChange}
+        onNameChange={vi.fn()}
+        onInitialsChange={vi.fn()}
+        onLogoFileChange={vi.fn()}
+        onNext={vi.fn()}
+      />,
+    )
+
+    // Continue should be disabled when acceptsReports is true and no city is selected
+    expect(screen.getByRole('button', { name: /Continue/i })).toBeDisabled()
+    expect(screen.getByRole('combobox', { name: /Add service city/i })).toBeInTheDocument()
+  })
+
+  it('persists enabled_modules with or without reports and service_cities in commitOnboarding', async () => {
+    const tx = { execute: vi.fn().mockResolvedValue({}) }
+    const mockDb = {
+      getOptional: vi.fn().mockResolvedValue({ id: 'mem-1' }),
+      writeTransaction: vi.fn(async (cb: (t: typeof tx) => Promise<void>) => cb(tx)),
+    } as any
+
+    await commitOnboarding(mockDb, {
+      orgId: 'org-1',
+      userId: 'user-1',
+      name: 'Safe Haven',
+      initials: 'SH',
+      acceptsReports: true,
+      serviceCities: ['Karachi', 'Lahore'],
+      statuses: [{ label: 'Intake', countsAsInCare: true }],
+      categories: [{ label: 'Donation', direction: 'in' }],
+    })
+
+    expect(tx.execute).toHaveBeenCalledWith(
+      expect.stringContaining('enabled_modules'),
+      expect.arrayContaining([
+        expect.stringContaining('"reports"'),
+        JSON.stringify(['Karachi', 'Lahore']),
+      ]),
+    )
+
+    tx.execute.mockClear()
+    await commitOnboarding(mockDb, {
+      orgId: 'org-2',
+      userId: 'user-1',
+      name: 'Sanctuary Only',
+      initials: 'SO',
+      acceptsReports: false,
+      serviceCities: ['Lahore'],
+      statuses: [{ label: 'Intake', countsAsInCare: true }],
+      categories: [{ label: 'Donation', direction: 'in' }],
+    })
+
+    const updateCall = tx.execute.mock.calls.find((c: any[]) =>
+      String(c[0]).includes('UPDATE organizations'),
+    )
+    expect(updateCall?.[1]).toEqual(
+      expect.arrayContaining([
+        JSON.stringify(['animals', 'checklist', 'ledger']),
+        JSON.stringify([]),
+      ]),
+    )
   })
 })

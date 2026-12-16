@@ -797,4 +797,61 @@ describe('ReportDetailScreen', () => {
     expect(openProfilesLink).toBeInTheDocument()
     expect(openProfilesLink).toHaveAttribute('href', '/reports/rep-group/animals')
   })
+
+  it('shows warning confirmation before making an internal report publicly trackable', async () => {
+    const { supabase } = await import('@/shared/lib/supabase')
+    const prevRpc = (supabase as any).rpc
+    const rpcMock = vi.fn().mockResolvedValue({
+      data: { enabled: true, report_id: 'rep-priv', report_number: 'PARC-R500' },
+      error: null,
+    })
+    ;(supabase as any).rpc = rpcMock
+
+    vi.spyOn(domainModule, 'getRescueReportById').mockResolvedValue({
+      id: 'rep-priv',
+      org_id: 'org-1',
+      report_number: 'PARC-R500',
+      category: 'emergency',
+      species: 'dog',
+      chief_complaint: 'Leg injury',
+      status: 'logged',
+      is_public_trackable: 0,
+      created_at: '2026-12-16T05:00:00Z',
+    } as any)
+
+    try {
+      render(
+        <MemoryRouter initialEntries={['/reports/rep-priv']}>
+          <Routes>
+            <Route path="/reports/:id" element={<ReportDetailScreen />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+
+      const shareBtn = await screen.findByRole('button', { name: /Share tracking link/i })
+      fireEvent.click(shareBtn)
+
+      const dialog = await screen.findByRole('dialog', { name: /Share public tracking link/i })
+      expect(dialog).toBeInTheDocument()
+      expect(dialog.textContent).toMatch(/publicly viewable/i)
+
+      // Cancel does not call RPC
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(rpcMock).not.toHaveBeenCalled()
+      expect(screen.queryByRole('dialog', { name: /Share public tracking link/i })).not.toBeInTheDocument()
+
+      // Re-open and confirm
+      fireEvent.click(shareBtn)
+      fireEvent.click(await screen.findByRole('button', { name: /Make public & copy link/i }))
+
+      await waitFor(() => {
+        expect(rpcMock).toHaveBeenCalledWith('enable_report_public_tracking', {
+          p_report_id: 'rep-priv',
+        })
+      })
+      expect(await screen.findByText(/\/report\/track\/PARC-R500/)).toBeInTheDocument()
+    } finally {
+      ;(supabase as any).rpc = prevRpc
+    }
+  })
 })

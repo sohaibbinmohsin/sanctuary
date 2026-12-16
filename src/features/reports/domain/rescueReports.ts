@@ -320,6 +320,8 @@ export async function createRescueReport(
     animal_count: input.animalCount && input.animalCount > 0 ? input.animalCount : 1,
     group_breakdown: input.groupBreakdown ?? null,
     archived: 0,
+    is_public_broadcast: 0,
+    is_public_trackable: 0,
     stage_logged_at: createdAtIso,
     stage_accepted_at: null,
     stage_dispatched_at: null,

@@ -58,7 +58,11 @@ import {
   SettingsCatalog,
 } from '@/features/settings/components/SettingsCardHead'
 import { OrganizationModulesCard } from '@/features/settings/components/OrganizationModulesCard'
-import { updateOrganizationModules } from '@/features/settings/domain/settings'
+import { ServiceCitiesPicker } from '@/features/settings/components/ServiceCitiesPicker'
+import {
+  updateOrganizationModules,
+  updateOrgServiceCities,
+} from '@/features/settings/domain/settings'
 import { HelpAndAccount } from '@/features/settings/components/HelpAndAccount'
 
 export function SettingsScreen() {
@@ -613,14 +617,31 @@ export function SettingsScreen() {
       </div>
 
       {member?.role === 'admin' ? (
-        <OrganizationModulesCard
-          enabledModules={member.enabledModules}
-          canManage={true}
-          onSave={async (modules) => {
-            if (!db || !member) return
-            await updateOrganizationModules(db, member.orgId, modules)
-          }}
-        />
+        <>
+          <OrganizationModulesCard
+            enabledModules={member.enabledModules}
+            canManage={true}
+            onSave={async (modules) => {
+              if (!db || !member) return
+              await updateOrganizationModules(db, member.orgId, modules)
+            }}
+          />
+          <div className="panel stack">
+            <SettingsCardHead
+              title="Service cities"
+              description="Cities where your organization accepts rescue reports. The first city is used as your default when logging reports."
+              editing={true}
+              onToggle={() => {}}
+            />
+            <ServiceCitiesPicker
+              selectedCities={member.serviceCities ?? []}
+              onChange={(cities) => {
+                if (!db || !member) return
+                void updateOrgServiceCities(db, member.orgId, cities)
+              }}
+            />
+          </div>
+        </>
       ) : null}
 
       <div className="settings-grid">

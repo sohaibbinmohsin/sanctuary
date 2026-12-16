@@ -3,14 +3,19 @@ import { UploadSimple, Trash } from '@phosphor-icons/react'
 import { Button } from '@/shared/ui/Button'
 import { Field } from '@/shared/ui/Field'
 import { orgInitials } from '@/shared/lib/ids/orgInitials'
+import { ServiceCitiesPicker } from '@/features/settings/components/ServiceCitiesPicker'
 
 export type StepIdentityProps = {
   name: string
   initials: string
   logoFile: File | null
+  acceptsReports?: boolean
+  serviceCities?: string[]
   onNameChange: (name: string) => void
   onInitialsChange: (initials: string) => void
   onLogoFileChange: (file: File | null) => void
+  onAcceptsReportsChange?: (accepts: boolean) => void
+  onServiceCitiesChange?: (cities: string[]) => void
   onNext: () => void
 }
 
@@ -18,9 +23,13 @@ export function StepIdentity({
   name,
   initials,
   logoFile,
+  acceptsReports = false,
+  serviceCities = [],
   onNameChange,
   onInitialsChange,
   onLogoFileChange,
+  onAcceptsReportsChange,
+  onServiceCitiesChange,
   onNext,
 }: StepIdentityProps) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
@@ -73,12 +82,12 @@ export function StepIdentity({
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (name.trim()) {
+    if (name.trim() && (!acceptsReports || serviceCities.length > 0)) {
       onNext()
     }
   }
 
-  const isContinueDisabled = !name.trim()
+  const isContinueDisabled = !name.trim() || (acceptsReports && serviceCities.length === 0)
 
   return (
     <form className="onboarding-step stack" onSubmit={handleSubmit}>
@@ -188,6 +197,44 @@ export function StepIdentity({
               </div>
             </div>
           )}
+        </div>
+
+        <div className="stack" style={{ gap: '0.5rem' }}>
+          <span className="field__label">
+            Will your organization accept rescue cases?
+          </span>
+          <p className="muted" style={{ margin: 0, fontSize: '0.85rem' }}>
+            If yes, we will enable the Rescue Reports module and route public reports in your selected cities to your team.
+          </p>
+          <div className="filter-chips" role="group" aria-label="Accept rescue cases">
+            <button
+              type="button"
+              className={`chip ${acceptsReports ? 'chip--active' : ''}`}
+              aria-pressed={acceptsReports}
+              onClick={() => onAcceptsReportsChange?.(true)}
+            >
+              Yes
+            </button>
+            <button
+              type="button"
+              className={`chip ${!acceptsReports ? 'chip--active' : ''}`}
+              aria-pressed={!acceptsReports}
+              onClick={() => onAcceptsReportsChange?.(false)}
+            >
+              No
+            </button>
+          </div>
+          {acceptsReports ? (
+            <div className="stack stack--tight" style={{ marginTop: '0.5rem' }}>
+              <span className="field__label">
+                Service cities <span className="field__hint">· Select at least one</span>
+              </span>
+              <ServiceCitiesPicker
+                selectedCities={serviceCities}
+                onChange={(cities) => onServiceCitiesChange?.(cities)}
+              />
+            </div>
+          ) : null}
         </div>
       </div>
 
