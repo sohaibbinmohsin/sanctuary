@@ -108,11 +108,11 @@ export function useReportTrackSeo(reportNumber?: string, status?: string): void 
       setOrCreateMeta('name', 'description', description),
       setOrCreateMeta('property', 'og:title', title),
       setOrCreateMeta('property', 'og:description', description),
-      setOrCreateMeta('property', 'og:image', '/og-report.jpg'),
+      setOrCreateMeta('property', 'og:image', '/og-track.jpg'),
       setOrCreateMeta('name', 'twitter:card', 'summary_large_image'),
       setOrCreateMeta('name', 'twitter:title', title),
       setOrCreateMeta('name', 'twitter:description', description),
-      setOrCreateMeta('name', 'twitter:image', '/og-report.jpg'),
+      setOrCreateMeta('name', 'twitter:image', '/og-track.jpg'),
     ]
 
     return () => {
