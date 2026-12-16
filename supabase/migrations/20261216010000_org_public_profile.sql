@@ -1,9 +1,10 @@
--- Add public profile fields (description, social_url, website_url) to organizations
+-- Add public profile fields (description, facebook_url, instagram_url, website_url) to organizations
 -- and return attending organization details from get_public_report_by_number.
 
 alter table public.organizations
   add column if not exists description text,
-  add column if not exists social_url text,
+  add column if not exists facebook_url text,
+  add column if not exists instagram_url text,
   add column if not exists website_url text;
 
 -- Backfill known partner organizations (without overwriting existing values or touching "My Shelter" / "Test Shelter")
@@ -13,8 +14,8 @@ set
     nullif(trim(description), ''),
     'Pioneering state-backed 24/7 rescue unit handling anti-cruelty enforcement, rapid veterinary dispatch, and emergency trauma triage.'
   ),
-  social_url = coalesce(
-    nullif(trim(social_url), ''),
+  instagram_url = coalesce(
+    nullif(trim(instagram_url), ''),
     'https://www.instagram.com/parcpoliceanimalrescuecentre/'
   )
 where lower(trim(name)) = 'police animal rescue center'
@@ -26,8 +27,8 @@ set
     nullif(trim(description), ''),
     'Animal sanctuary caring for 300+ rescued animals with medical triage, clinical care, and lifetime shelter.'
   ),
-  social_url = coalesce(
-    nullif(trim(social_url), ''),
+  instagram_url = coalesce(
+    nullif(trim(instagram_url), ''),
     'https://www.instagram.com/madeehakhatri/'
   )
 where lower(trim(name)) = 'tales of second chances'
@@ -39,8 +40,8 @@ set
     nullif(trim(description), ''),
     'Rehabilitation centre in Lahore providing medical care for rescued animals with partner veterinary clinics.'
   ),
-  social_url = coalesce(
-    nullif(trim(social_url), ''),
+  instagram_url = coalesce(
+    nullif(trim(instagram_url), ''),
     'https://www.instagram.com/chiraghgharanimalrehab/'
   )
 where lower(trim(name)) = 'chiragh ghar animal rehab'
@@ -52,8 +53,8 @@ set
     nullif(trim(description), ''),
     'Collegiate rescue managing TNR programs, injury recovery, active feeding routes, and adoption placements.'
   ),
-  social_url = coalesce(
-    nullif(trim(social_url), ''),
+  instagram_url = coalesce(
+    nullif(trim(instagram_url), ''),
     'https://www.instagram.com/whiskers.fccu/'
   )
 where lower(trim(name)) = 'whiskers fccu'
@@ -65,8 +66,8 @@ set
     nullif(trim(description), ''),
     'Student-led campus welfare society managing veterinary vaccination drives and emergency foster care.'
   ),
-  social_url = coalesce(
-    nullif(trim(social_url), ''),
+  instagram_url = coalesce(
+    nullif(trim(instagram_url), ''),
     'https://www.instagram.com/aws_lums/'
   )
 where lower(trim(name)) in ('animal welfare society at lums', 'animal welfare society lums')
@@ -78,8 +79,8 @@ set
     nullif(trim(description), ''),
     'Direct emergency relief, feeding, and medical treatment for animals in severe crisis conditions.'
   ),
-  social_url = coalesce(
-    nullif(trim(social_url), ''),
+  instagram_url = coalesce(
+    nullif(trim(instagram_url), ''),
     'https://www.instagram.com/gazaanimalrescues/'
   )
 where lower(trim(name)) in ('gaza animal rescues team', 'gaza animal rescues')
@@ -91,8 +92,8 @@ set
     nullif(trim(description), ''),
     'Student-run university welfare club conducting rescue triage and campus health maintenance.'
   ),
-  social_url = coalesce(
-    nullif(trim(social_url), ''),
+  instagram_url = coalesce(
+    nullif(trim(instagram_url), ''),
     'https://www.instagram.com/nsac_nust/'
   )
 where lower(trim(name)) = 'nust stray animals club'
@@ -138,7 +139,8 @@ begin
       o.public_slug,
       o.logo_r2_key,
       o.description,
-      o.social_url,
+      o.facebook_url,
+      o.instagram_url,
       o.website_url,
       o.service_cities
     into v_org
@@ -165,7 +167,8 @@ begin
     'org_public_slug', coalesce(v_org.public_slug, null),
     'org_logo_r2_key', coalesce(v_org.logo_r2_key, null),
     'org_description', coalesce(v_org.description, null),
-    'org_social_url', coalesce(v_org.social_url, null),
+    'org_facebook_url', coalesce(v_org.facebook_url, null),
+    'org_instagram_url', coalesce(v_org.instagram_url, null),
     'org_website_url', coalesce(v_org.website_url, null),
     'org_service_cities', coalesce(to_jsonb(v_org.service_cities), '[]'::jsonb),
     'report_number', v_report.report_number,

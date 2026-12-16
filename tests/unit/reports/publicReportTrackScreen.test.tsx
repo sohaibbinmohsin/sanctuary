@@ -152,7 +152,7 @@ describe('PublicReportTrackScreen', () => {
     await screen.findByRole('heading', { level: 1, name: 'Case #200' })
     expect(screen.getByText('Police Animal Rescue Center')).toBeInTheDocument()
     expect(screen.getByText(/Assigned Responding Unit/i)).toBeInTheDocument()
-    const followLink = screen.getByRole('link', { name: /Support and follow their work/i })
+    const followLink = screen.getByRole('link', { name: /Police Animal Rescue Center on Instagram/i })
     expect(followLink).toHaveAttribute('href', 'https://www.instagram.com/parcpoliceanimalrescuecentre/')
   })
 

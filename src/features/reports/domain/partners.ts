@@ -9,6 +9,8 @@ export interface RescuingPartner {
   region: string
   logoUrl?: string
   socialUrl?: string
+  facebookUrl?: string
+  instagramUrl?: string
   websiteUrl?: string
   description: string
   isGovernmentOrInstitutional?: boolean
@@ -20,7 +22,7 @@ export const KNOWN_RESCUE_PARTNERS: Record<string, RescuingPartner> = {
     name: 'Police Animal Rescue Center',
     shortName: 'PARC Punjab Police',
     tag: 'Enforcement & Rescue',
-    region: 'Punjab · Lahore / Multan / Rawalpindi',
+    region: 'Lahore · Multan · Rawalpindi',
     logoUrl: '/partners/partner-parc.png',
     socialUrl: 'https://www.instagram.com/parcpoliceanimalrescuecentre/',
     isGovernmentOrInstitutional: true,
@@ -54,7 +56,7 @@ export const KNOWN_RESCUE_PARTNERS: Record<string, RescuingPartner> = {
     name: 'Whiskers FCCU',
     shortName: 'Whiskers FCCU',
     tag: 'Campus Rescue',
-    region: 'FCC University, Lahore',
+    region: 'Lahore',
     logoUrl: '/partners/partner-whiskers-fccu.png',
     socialUrl: 'https://www.instagram.com/whiskers.fccu/',
     description:
@@ -65,7 +67,7 @@ export const KNOWN_RESCUE_PARTNERS: Record<string, RescuingPartner> = {
     name: 'NUST Stray Animals Club',
     shortName: 'NSAC',
     tag: 'Campus Rescue',
-    region: 'NUST Islamabad',
+    region: 'Islamabad',
     logoUrl: '/partners/partner-nsac.png',
     socialUrl: 'https://www.instagram.com/nsac_nust/',
     description:
@@ -76,7 +78,7 @@ export const KNOWN_RESCUE_PARTNERS: Record<string, RescuingPartner> = {
     name: 'Animal Welfare Society LUMS',
     shortName: 'AWS LUMS',
     tag: 'Campus Rescue',
-    region: 'LUMS Lahore',
+    region: 'Lahore',
     logoUrl: '/partners/partner-aws-lums.png',
     socialUrl: 'https://www.instagram.com/aws_lums/',
     description:
@@ -219,17 +221,20 @@ export function resolveRescuingPartner(report?: Record<string, any> | null): Res
   const region =
     cities.length > 0
       ? cities.join(' · ')
-      : knownMatch?.region || String(report.city || '').trim()
+      : String(report.city || '').trim() || knownMatch?.region || ''
 
   const description =
     String(report.org_description || '').trim() || knownMatch?.description || ''
-  const socialUrl =
-    String(report.org_social_url || '').trim() ||
-    String(report.org_website_url || '').trim() ||
+  const facebookUrl =
+    String(report.org_facebook_url || '').trim() || knownMatch?.facebookUrl || undefined
+  const instagramUrl =
+    String(report.org_instagram_url || '').trim() ||
+    knownMatch?.instagramUrl ||
     knownMatch?.socialUrl ||
     undefined
   const websiteUrl =
     String(report.org_website_url || '').trim() || knownMatch?.websiteUrl || undefined
+  const socialUrl = instagramUrl || facebookUrl || websiteUrl
 
   const fallbackInitials =
     orgInitials ||
@@ -250,6 +255,8 @@ export function resolveRescuingPartner(report?: Record<string, any> | null): Res
     region,
     logoUrl: resolvedLogo,
     socialUrl,
+    facebookUrl,
+    instagramUrl,
     websiteUrl,
     description,
     isGovernmentOrInstitutional: knownMatch?.isGovernmentOrInstitutional,

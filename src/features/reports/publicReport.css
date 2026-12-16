@@ -1099,6 +1099,38 @@ input#report-area::-webkit-calendar-picker-indicator {
   border: 1px solid color-mix(in srgb, var(--color-forest) 18%, var(--color-border));
 }
 
+.public-track__rescuer-socials {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.public-track__rescuer-social-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--color-forest-soft);
+  border: 1px solid color-mix(in srgb, var(--color-forest) 16%, var(--color-border));
+  color: var(--color-forest);
+  text-decoration: none;
+  transition: all var(--duration-fast, 150ms) var(--ease-out, ease-out);
+}
+
+.public-track__rescuer-social-btn:hover {
+  background: var(--color-forest);
+  border-color: var(--color-forest);
+  color: var(--color-white);
+  transform: translateY(-2px);
+}
+
+.public-track__rescuer-social-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-forest) 35%, transparent);
+  outline-offset: 2px;
+}
+
 .public-track__rescuer-content {
   display: flex;
   flex-direction: column;

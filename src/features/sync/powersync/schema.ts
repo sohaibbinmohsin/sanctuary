@@ -5,7 +5,8 @@ const organizations = new Table({
   initials: column.text,
   logo_r2_key: column.text,
   description: column.text,
-  social_url: column.text,
+  facebook_url: column.text,
+  instagram_url: column.text,
   website_url: column.text,
   public_enabled: column.integer, // 0/1
   public_slug: column.text,

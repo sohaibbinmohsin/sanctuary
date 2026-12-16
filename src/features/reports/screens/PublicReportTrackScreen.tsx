@@ -14,7 +14,9 @@ import {
   FileText,
   CaretDown,
   Sparkle,
-  ArrowSquareOut,
+  FacebookLogo,
+  InstagramLogo,
+  Globe,
   X,
 } from '@phosphor-icons/react'
 import { useDb } from '@/shared/hooks/useDb'
@@ -702,17 +704,44 @@ export function PublicReportTrackScreen() {
                       {partner.description ? (
                         <p className="public-track__rescuer-desc">{partner.description}</p>
                       ) : null}
-                      {partner.socialUrl ? (
-                        <div className="public-track__rescuer-actions">
-                          <a
-                            href={partner.socialUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="public-track__rescuer-btn"
-                          >
-                            <span>{t.supportAndFollow}</span>
-                            <ArrowSquareOut size={13} weight="bold" aria-hidden />
-                          </a>
+                      {(partner.facebookUrl || partner.instagramUrl || partner.websiteUrl) ? (
+                        <div className="public-track__rescuer-socials" aria-label="Organization links">
+                          {partner.facebookUrl ? (
+                            <a
+                              href={partner.facebookUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="public-track__rescuer-social-btn"
+                              aria-label={`${partner.name} on Facebook`}
+                              title="Facebook"
+                            >
+                              <FacebookLogo size={20} weight="fill" aria-hidden />
+                            </a>
+                          ) : null}
+                          {partner.instagramUrl ? (
+                            <a
+                              href={partner.instagramUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="public-track__rescuer-social-btn"
+                              aria-label={`${partner.name} on Instagram`}
+                              title="Instagram"
+                            >
+                              <InstagramLogo size={20} weight="fill" aria-hidden />
+                            </a>
+                          ) : null}
+                          {partner.websiteUrl ? (
+                            <a
+                              href={partner.websiteUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="public-track__rescuer-social-btn"
+                              aria-label={`${partner.name} website`}
+                              title="Website"
+                            >
+                              <Globe size={20} weight="fill" aria-hidden />
+                            </a>
+                          ) : null}
                         </div>
                       ) : null}
                     </div>
