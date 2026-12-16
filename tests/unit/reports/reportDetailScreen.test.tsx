@@ -871,4 +871,33 @@ describe('ReportDetailScreen', () => {
       ;(supabase as any).rpc = prevRpc
     }
   })
+
+  it('does not show Stop sharing link in dropdown for public reports', async () => {
+    vi.spyOn(domainModule, 'getRescueReportById').mockResolvedValue({
+      id: 'rep-pub-stop',
+      org_id: 'org-1',
+      report_number: 'PUB-R101',
+      category: 'injured',
+      species: 'dog',
+      chief_complaint: 'Leg injury',
+      status: 'dispatched',
+      transport_type: 'reporter',
+      intake_source: 'public_form',
+      is_public_broadcast: 1,
+      is_public_trackable: 1,
+      created_at: '2026-12-16T05:00:00Z',
+    } as any)
+
+    render(
+      <MemoryRouter initialEntries={['/reports/rep-pub-stop']}>
+        <Routes>
+          <Route path="/reports/:id" element={<ReportDetailScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /More stage actions/i }))
+    expect(await screen.findByRole('button', { name: /Copy tracking link/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Stop sharing link/i })).not.toBeInTheDocument()
+  })
 })
