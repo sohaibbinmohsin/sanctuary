@@ -4,6 +4,9 @@ const organizations = new Table({
   name: column.text,
   initials: column.text,
   logo_r2_key: column.text,
+  description: column.text,
+  social_url: column.text,
+  website_url: column.text,
   public_enabled: column.integer, // 0/1
   public_slug: column.text,
   setup_completed: column.integer, // 0/1

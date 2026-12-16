@@ -668,36 +668,53 @@ export function PublicReportTrackScreen() {
               </div>
 
               {partner ? (
-                <div className="public-track__rescuer-card">
-                  <div className="public-track__rescuer-content">
-                    <div className="public-track__rescuer-header">
-                      <img
-                        src={partner.logoUrl}
-                        alt={`${partner.name} logo`}
-                        className="public-track__rescuer-logo"
-                        width={52}
-                        height={52}
-                      />
-                      <div className="public-track__rescuer-meta">
-                        <div className="public-track__rescuer-badge">
-                          <ShieldCheck size={14} weight="bold" aria-hidden />
-                          <span>{t.assignedRespondingUnit}</span>
+                <div className="public-track__rescuer-section">
+                  <h3 className="public-track__section-title">
+                    <ShieldCheck size={16} weight="bold" aria-hidden />
+                    <span>{t.assignedRespondingUnit}</span>
+                  </h3>
+                  <div className="public-track__rescuer-card">
+                    <div className="public-track__rescuer-content">
+                      <div className="public-track__rescuer-header">
+                        {partner.logoUrl ? (
+                          <img
+                            src={partner.logoUrl}
+                            alt={`${partner.name} logo`}
+                            className="public-track__rescuer-logo"
+                            width={52}
+                            height={52}
+                          />
+                        ) : (
+                          <div
+                            className="public-track__rescuer-logo public-track__rescuer-logo--fallback"
+                            aria-hidden
+                          >
+                            {partner.initials || partner.name.slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="public-track__rescuer-meta">
+                          <h4 className="public-track__rescuer-name">{partner.name}</h4>
+                          {partner.region ? (
+                            <span className="public-track__rescuer-region">{partner.region}</span>
+                          ) : null}
                         </div>
-                        <h3 className="public-track__rescuer-name">{partner.name}</h3>
-                        <span className="public-track__rescuer-region">{partner.region}</span>
                       </div>
-                    </div>
-                    <p className="public-track__rescuer-desc">{partner.description}</p>
-                    <div className="public-track__rescuer-actions">
-                      <a
-                        href={partner.socialUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="public-track__rescuer-btn"
-                      >
-                        <span>{t.supportAndFollow}</span>
-                        <ArrowSquareOut size={13} weight="bold" aria-hidden />
-                      </a>
+                      {partner.description ? (
+                        <p className="public-track__rescuer-desc">{partner.description}</p>
+                      ) : null}
+                      {partner.socialUrl ? (
+                        <div className="public-track__rescuer-actions">
+                          <a
+                            href={partner.socialUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="public-track__rescuer-btn"
+                          >
+                            <span>{t.supportAndFollow}</span>
+                            <ArrowSquareOut size={13} weight="bold" aria-hidden />
+                          </a>
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 </div>
