@@ -974,6 +974,33 @@ export async function createAnimalFromRescueReport(
 }
 
 
+/** Reset report photo rows left mid-upload (tab close / race) so they can retry. */
+export async function recoverStaleUploadingReportPhotos(
+  db: SanctuaryDb,
+): Promise<number> {
+  const stale = await db
+    .getAll<{ id: string; r2_key: string | null }>(
+      `SELECT id, r2_key FROM report_photos WHERE upload_state = 'uploading'`,
+    )
+    .catch(() => [])
+  let recovered = 0
+  for (const row of stale) {
+    if (row.r2_key) {
+      await db.execute(
+        `UPDATE report_photos SET upload_state = 'uploaded', local_only = 0 WHERE id = ?`,
+        [row.id],
+      )
+    } else {
+      await db.execute(
+        `UPDATE report_photos SET upload_state = 'pending' WHERE id = ?`,
+        [row.id],
+      )
+    }
+    recovered += 1
+  }
+  return recovered
+}
+
 let reportPhotoQueueRunning: Promise<{ uploaded: number; failed: number }> | null = null
 
 /**
@@ -985,6 +1012,7 @@ export async function processReportPhotoQueue(
   if (reportPhotoQueueRunning) return reportPhotoQueueRunning
 
   reportPhotoQueueRunning = (async () => {
+    await recoverStaleUploadingReportPhotos(db)
     const { requestSignedUpload } = await import('@/shared/lib/r2/upload')
     const pending = await db.getAll<ReportPhotoRecord>(
       `SELECT * FROM report_photos WHERE upload_state IN ('pending', 'failed') ORDER BY created_at ASC LIMIT 10`,
