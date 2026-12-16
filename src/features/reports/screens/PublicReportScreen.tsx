@@ -240,9 +240,18 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
           }
         }
 
+        const anonKey =
+          import.meta.env.VITE_SUPABASE_ANON_KEY ||
+          import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+          ''
         const res = await fetch(`${supabaseUrl}/functions/v1/submit-public-report`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(anonKey
+              ? { apikey: anonKey, Authorization: `Bearer ${anonKey}` }
+              : {}),
+          },
           body: JSON.stringify({
             honeypot: honeypotValue,
             category: draft.category,
