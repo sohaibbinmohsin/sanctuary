@@ -15,6 +15,7 @@ import {
   Scales,
   Skull,
   ShareNetwork,
+  LinkBreak,
 } from '@phosphor-icons/react'
 import { useDb } from '@/shared/hooks/useDb'
 import { supabase } from '@/shared/lib/supabase'
@@ -37,6 +38,12 @@ import { ReportPipelineTracker } from '@/features/reports/components/ReportPipel
 import { ReportFactsGrid } from '@/features/reports/components/ReportFactsGrid'
 import { LegalActionModal } from '@/features/reports/components/LegalActionModal'
 import { DismissReportModal } from '@/features/reports/components/DismissReportModal'
+import { MoraleToast } from '@/shared/ui/MoraleToast'
+import {
+  getOpenPublicReportById,
+  acceptPublicReport,
+  declinePublicReport,
+} from '@/features/reports/domain/publicBroadcast'
 import '@/features/reports/reports.css'
 
 export function ReportDetailScreen() {
@@ -56,7 +63,7 @@ export function ReportDetailScreen() {
   const [isDismissModalOpen, setIsDismissModalOpen] = useState(false)
   const [isShareModalOpen, setIsShareModalOpen] = useState(false)
   const [shareLoading, setShareLoading] = useState(false)
-  const [sharedTrackUrl, setSharedTrackUrl] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
 
   const dropdownRef = useRef<HTMLDivElement>(null)
 
@@ -65,7 +72,20 @@ export function ReportDetailScreen() {
     if (isInitial) setLoading(true)
     setError(null)
     try {
-      const data = await getRescueReportById(db, id)
+      let data = await getRescueReportById(db, id)
+      if (!data && member?.orgId) {
+        data = await getOpenPublicReportById(member.orgId, id).catch(() => null)
+      }
+      if (!data && typeof supabase?.from === 'function') {
+        const { data: remoteRow } = await supabase
+          .from('rescue_reports')
+          .select('*')
+          .eq('id', id)
+          .maybeSingle()
+        if (remoteRow) {
+          data = remoteRow as RescueReport
+        }
+      }
       setReport(data)
       if (data) {
         updateReportInCache(data)
@@ -82,7 +102,54 @@ export function ReportDetailScreen() {
     } finally {
       if (isInitial) setLoading(false)
     }
-  }, [db, id])
+  }, [db, id, member?.orgId])
+
+  function handleShareTrackingLink() {
+    if (!report) return
+    setIsDropdownOpen(false)
+    const fullUrl = `${window.location.origin}/report/track/${report.report_number}`
+    if ((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) {
+      navigator.clipboard?.writeText(fullUrl).catch(() => {})
+      setToast('Tracking link copied to clipboard')
+    } else {
+      setIsShareModalOpen(true)
+    }
+  }
+
+  async function handleStopSharingLink() {
+    if (!report) return
+    setIsDropdownOpen(false)
+    setShareLoading(true)
+    try {
+      if (typeof supabase?.rpc === 'function') {
+        const { error: rpcError } = await supabase.rpc(
+          'disable_report_public_tracking',
+          { p_report_id: report.id },
+        )
+        if (rpcError) throw new Error(rpcError.message)
+      }
+      if (db) {
+        await db
+          .execute(
+            `UPDATE rescue_reports SET is_public_trackable = 0 WHERE id = ?`,
+            [report.id],
+          )
+          .catch(() => {})
+      }
+      setReport((prev) =>
+        prev ? ({ ...prev, is_public_trackable: 0 } as any) : prev,
+      )
+      setToast('Public tracking link disabled')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not disable public tracking.',
+      )
+    } finally {
+      setShareLoading(false)
+    }
+  }
 
   useEffect(() => {
     loadReport(true)
@@ -131,6 +198,20 @@ export function ReportDetailScreen() {
     setActionLoading(true)
     setIsDropdownOpen(false)
     try {
+      const isUnclaimedPublic =
+        Boolean((report as RescueReport & { is_public_broadcast?: number | boolean }).is_public_broadcast) &&
+        !report.org_id
+      if (isUnclaimedPublic && stage === 'accepted' && member?.orgId) {
+        const res = await acceptPublicReport(report.id, member.orgId)
+        if (!res.claimed) {
+          setToast('This report was already accepted by another organization.')
+          navigate('/reports')
+          return
+        }
+        await loadReport()
+        setToast('Report accepted')
+        return
+      }
       if (stage === 'attended') {
         let animalId = report.animal_id
         if (!animalId) {
@@ -320,6 +401,25 @@ export function ReportDetailScreen() {
                     </button>
                     <button
                       type="button"
+                      className="dropdown-item"
+                      onClick={handleShareTrackingLink}
+                    >
+                      <ShareNetwork size={15} weight="bold" aria-hidden />
+                      <span>Share tracking link</span>
+                    </button>
+                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                      <button
+                        type="button"
+                        className="dropdown-item danger"
+                        onClick={handleStopSharingLink}
+                        disabled={shareLoading}
+                      >
+                        <LinkBreak size={15} weight="bold" aria-hidden />
+                        <span>Stop sharing link</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
                       className="dropdown-item danger"
                       onClick={() => {
                         setIsDropdownOpen(false)
@@ -384,6 +484,25 @@ export function ReportDetailScreen() {
                       <PencilSimple size={15} weight="bold" aria-hidden />
                       <span>Edit report</span>
                     </button>
+                    <button
+                      type="button"
+                      className="dropdown-item"
+                      onClick={handleShareTrackingLink}
+                    >
+                      <ShareNetwork size={15} weight="bold" aria-hidden />
+                      <span>Share tracking link</span>
+                    </button>
+                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                      <button
+                        type="button"
+                        className="dropdown-item danger"
+                        onClick={handleStopSharingLink}
+                        disabled={shareLoading}
+                      >
+                        <LinkBreak size={15} weight="bold" aria-hidden />
+                        <span>Stop sharing link</span>
+                      </button>
+                    )}
                     {!isCruelty && (
                       <button
                         type="button"
@@ -461,6 +580,25 @@ export function ReportDetailScreen() {
                       <PencilSimple size={15} weight="bold" aria-hidden />
                       <span>Edit report</span>
                     </button>
+                    <button
+                      type="button"
+                      className="dropdown-item"
+                      onClick={handleShareTrackingLink}
+                    >
+                      <ShareNetwork size={15} weight="bold" aria-hidden />
+                      <span>Share tracking link</span>
+                    </button>
+                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                      <button
+                        type="button"
+                        className="dropdown-item danger"
+                        onClick={handleStopSharingLink}
+                        disabled={shareLoading}
+                      >
+                        <LinkBreak size={15} weight="bold" aria-hidden />
+                        <span>Stop sharing link</span>
+                      </button>
+                    )}
                     {isCruelty && (
                       <button
                         type="button"
@@ -557,6 +695,25 @@ export function ReportDetailScreen() {
                       <PencilSimple size={15} weight="bold" aria-hidden />
                       <span>Edit report</span>
                     </button>
+                    <button
+                      type="button"
+                      className="dropdown-item"
+                      onClick={handleShareTrackingLink}
+                    >
+                      <ShareNetwork size={15} weight="bold" aria-hidden />
+                      <span>Share tracking link</span>
+                    </button>
+                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                      <button
+                        type="button"
+                        className="dropdown-item danger"
+                        onClick={handleStopSharingLink}
+                        disabled={shareLoading}
+                      >
+                        <LinkBreak size={15} weight="bold" aria-hidden />
+                        <span>Stop sharing link</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="dropdown-item"
@@ -675,6 +832,25 @@ export function ReportDetailScreen() {
                     <button
                       type="button"
                       className="dropdown-item"
+                      onClick={handleShareTrackingLink}
+                    >
+                      <ShareNetwork size={15} weight="bold" aria-hidden />
+                      <span>Share tracking link</span>
+                    </button>
+                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                      <button
+                        type="button"
+                        className="dropdown-item danger"
+                        onClick={handleStopSharingLink}
+                        disabled={shareLoading}
+                      >
+                        <LinkBreak size={15} weight="bold" aria-hidden />
+                        <span>Stop sharing link</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="dropdown-item"
                       onClick={() => handleStageTransition('dispatched')}
                     >
                       <ArrowCounterClockwise size={15} weight="bold" aria-hidden />
@@ -725,6 +901,25 @@ export function ReportDetailScreen() {
                     <button
                       type="button"
                       className="dropdown-item"
+                      onClick={handleShareTrackingLink}
+                    >
+                      <ShareNetwork size={15} weight="bold" aria-hidden />
+                      <span>Share tracking link</span>
+                    </button>
+                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                      <button
+                        type="button"
+                        className="dropdown-item danger"
+                        onClick={handleStopSharingLink}
+                        disabled={shareLoading}
+                      >
+                        <LinkBreak size={15} weight="bold" aria-hidden />
+                        <span>Stop sharing link</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="dropdown-item"
                       onClick={() => handleStageTransition('accepted')}
                     >
                       <CheckCircle size={15} weight="bold" aria-hidden />
@@ -740,32 +935,10 @@ export function ReportDetailScreen() {
         </div>
 
         {/* Case Header: Unboxed Report ID with Centered Status Badge in the same row */}
-        <div className="case-detail-header-unboxed" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
+        <div className="case-detail-header-unboxed">
           <h1 className="case-hero-id">{report.report_number}</h1>
           <span className={statusBadgeClass}>{statusBadgeLabel}</span>
-          <button
-            type="button"
-            className="quick-call-mini-btn"
-            onClick={() => {
-              const trackPath = `/report/track/${report.report_number}`
-              const fullUrl = `${window.location.origin}${trackPath}`
-              if ((report as any).is_public_trackable) {
-                navigator.clipboard?.writeText(fullUrl).catch(() => {})
-                setSharedTrackUrl(fullUrl)
-              } else {
-                setIsShareModalOpen(true)
-              }
-            }}
-          >
-            <ShareNetwork size={14} weight="bold" aria-hidden />
-            <span>Share tracking link</span>
-          </button>
         </div>
-        {sharedTrackUrl ? (
-          <p className="field__hint" style={{ marginTop: '-0.5rem', marginBottom: '0.75rem' }}>
-            Public tracking link: <span className="font-mono">{sharedTrackUrl}</span>
-          </p>
-        ) : null}
 
         {isShareModalOpen ? (
           <div
@@ -817,11 +990,11 @@ export function ReportDetailScreen() {
                       }
                       const fullUrl = `${window.location.origin}/report/track/${report.report_number}`
                       navigator.clipboard?.writeText(fullUrl).catch(() => {})
-                      setSharedTrackUrl(fullUrl)
                       setReport((prev) =>
                         prev ? ({ ...prev, is_public_trackable: 1 } as any) : prev,
                       )
                       setIsShareModalOpen(false)
+                      setToast('Public tracking link copied to clipboard')
                     } catch (err) {
                       setError(
                         err instanceof Error
@@ -888,6 +1061,14 @@ export function ReportDetailScreen() {
             if (!db || !report) return
             setActionLoading(true)
             try {
+              const isUnclaimedPublic =
+                Boolean((report as RescueReport & { is_public_broadcast?: number | boolean }).is_public_broadcast) &&
+                !report.org_id
+              if (isUnclaimedPublic && member?.orgId) {
+                await declinePublicReport(report.id, member.orgId)
+                navigate('/reports')
+                return
+              }
               await updateReportStage(db, report.id, 'cancelled', { dismissalReason: reason })
               await loadReport()
             } catch (err) {
@@ -898,6 +1079,7 @@ export function ReportDetailScreen() {
           }}
         />
       </div>
+      <MoraleToast message={toast} onDone={() => setToast(null)} />
     </div>
   )
 }

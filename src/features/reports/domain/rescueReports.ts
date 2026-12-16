@@ -30,6 +30,7 @@ export type RescueReportDisposition =
 
 export type IntakeSource =
   | 'citizen'
+  | 'public_form'
   | 'rescue_1122'
   | 'field_patrol'
   | 'partner_transfer'
@@ -39,6 +40,7 @@ export type IntakeSource =
 /** Human-readable labels for every IntakeSource value. */
 export const INTAKE_SOURCE_LABELS: Record<IntakeSource, string> = {
   citizen: 'Citizen Call',
+  public_form: 'Public Web Form',
   walk_in: 'Walk-in / Direct',
   direct_intake: 'Walk-in / Direct',
   rescue_1122: 'Rescue 1122',
