@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ReportsListScreen } from '@/features/reports/screens/ReportsListScreen'
 import { ReportTimelineCard } from '@/features/reports/components/ReportTimelineCard'
@@ -106,36 +106,7 @@ describe('ReportsListScreen Excel export & Urdu dir=auto', () => {
     globalThis.URL.revokeObjectURL = vi.fn()
   })
 
-  it('shows Export Excel for admin and invokes buildReportWorkbook with visible reports', async () => {
-    render(
-      <MemoryRouter>
-        <ReportsListScreen />
-      </MemoryRouter>,
-    )
-
-    await screen.findByText('PR-2026-0001')
-    const btn = await screen.findByRole('button', { name: /Export Excel/i })
-    fireEvent.click(btn)
-
-    await waitFor(() => {
-      expect(mockBuildWorkbook).toHaveBeenCalledTimes(1)
-    })
-    const arg = mockBuildWorkbook.mock.calls[0][0]
-    expect(arg.orgName).toBe('PARC Lahore')
-    expect(arg.reports).toHaveLength(1)
-    expect(arg.reports[0].report_number).toBe('PR-2026-0001')
-    expect(arg.reports[0].reporter_phone).toBe('03001234567')
-  })
-
-  it('hides Export Excel for non-admin roles', async () => {
-    mockMember.mockReturnValue({
-      orgId: 'org-1',
-      orgName: 'PARC Lahore',
-      role: 'staff',
-      userId: 'u-2',
-      serviceCities: ['Lahore'],
-    })
-
+  it('does not render Export Excel button on ReportsListScreen (exports live in Data Controls)', async () => {
     render(
       <MemoryRouter>
         <ReportsListScreen />
@@ -162,17 +133,5 @@ describe('ReportsListScreen Excel export & Urdu dir=auto', () => {
 
     const areaText = screen.getByText(/ماڈل ٹاؤن/)
     expect(areaText.closest('[dir="auto"]')).not.toBeNull()
-  })
-
-  it('shows error alert when Export Excel fails', async () => {
-    mockBuildWorkbook.mockRejectedValueOnce(new Error('Excel error'))
-    render(
-      <MemoryRouter>
-        <ReportsListScreen />
-      </MemoryRouter>,
-    )
-    await screen.findByText('PR-2026-0001')
-    fireEvent.click(await screen.findByRole('button', { name: /Export Excel/i }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Excel error/i)
   })
 })
