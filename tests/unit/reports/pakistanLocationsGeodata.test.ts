@@ -19,8 +19,8 @@ describe('pakistanLocations with pak-geodata', () => {
     })
 
     it('resolves coordinates in Karachi Clifton to Clifton Block', () => {
-      // Clifton Block 2 is around 24.8184, 67.0305
-      const result = reverseGeocodeCoordinates({ latitude: 24.8184, longitude: 67.0305 })
+      // Clifton Block 2 is around 24.821, 67.018
+      const result = reverseGeocodeCoordinates({ latitude: 24.821, longitude: 67.018 })
       expect(result).not.toBeNull()
       expect(result?.areaName).toContain('Clifton')
       expect(result?.cityName).toBe('Karachi')

@@ -2341,6 +2341,46 @@ a.primary {
   color: var(--color-white);
 }
 
+.city-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.city-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.125rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--color-forest) 22%, var(--color-border));
+  background: var(--color-forest-soft);
+  color: var(--color-forest);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.city-chip__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-right: -0.25rem;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background var(--duration) var(--ease-out);
+}
+
+.city-chip__remove:hover {
+  background: color-mix(in srgb, var(--color-forest) 14%, transparent);
+}
+
 .filter-menu__caret {
   flex-shrink: 0;
   transition: transform var(--duration) var(--ease-out);

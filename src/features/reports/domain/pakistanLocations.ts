@@ -155,7 +155,7 @@ export function isCentroidCoordinates(
  * Returns all verified cities in Pakistan from pak-geodata.
  */
 export function getAllSupportedCities(): readonly string[] {
-  return getAllCities().map((c) => c.name)
+  return PAKISTAN_CITIES
 }
 
 /**
