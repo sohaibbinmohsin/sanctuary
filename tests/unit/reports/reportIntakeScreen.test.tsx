@@ -5,10 +5,15 @@ import { ReportIntakeScreen } from '@/features/reports/screens/ReportIntakeScree
 import * as domainModule from '@/features/reports/domain/rescueReports'
 
 const mockDb = { execute: vi.fn(), getAll: vi.fn().mockResolvedValue([]) }
+const mockMemberState = {
+  orgId: 'org-1',
+  orgInitials: 'PARC',
+  serviceCities: ['Lahore'] as string[],
+}
 vi.mock('@/shared/hooks/useDb', () => ({ useDb: () => mockDb }))
 vi.mock('@/shared/hooks/useCurrentMember', () => ({
   useCurrentMember: () => ({
-    member: { orgId: 'org-1', orgInitials: 'PARC' },
+    member: mockMemberState,
   }),
 }))
 
@@ -580,5 +585,46 @@ describe('ReportIntakeScreen', () => {
     expect(photosHeader.compareDocumentPosition(categoryHeader)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     )
+  })
+
+  it('defaults City to the organization primary service city on new intake and preserves existing city in edit mode', async () => {
+    mockMemberState.serviceCities = ['Karachi', 'Hyderabad']
+    try {
+      const { unmount } = render(
+        <MemoryRouter initialEntries={['/reports/new']}>
+          <Routes>
+            <Route path="/reports/new" element={<ReportIntakeScreen />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      expect(screen.getByDisplayValue('Karachi')).toBeInTheDocument()
+      unmount()
+
+      vi.spyOn(domainModule, 'getRescueReportById').mockResolvedValue({
+        id: 'rep-isb',
+        org_id: 'org-1',
+        report_number: 'PARC-R300',
+        category: 'emergency',
+        species: 'dog',
+        life_stage: 'adult',
+        chief_complaint: 'Limping',
+        city: 'Islamabad',
+        location_area: 'F-7',
+        status: 'logged',
+        created_at: '2026-10-22T10:00:00Z',
+      } as any)
+      vi.spyOn(domainModule, 'getPhotosForReport').mockResolvedValue([])
+
+      render(
+        <MemoryRouter initialEntries={['/reports/rep-isb/edit']}>
+          <Routes>
+            <Route path="/reports/:id/edit" element={<ReportIntakeScreen />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      expect(await screen.findByDisplayValue('Islamabad')).toBeInTheDocument()
+    } finally {
+      mockMemberState.serviceCities = ['Lahore']
+    }
   })
 })
