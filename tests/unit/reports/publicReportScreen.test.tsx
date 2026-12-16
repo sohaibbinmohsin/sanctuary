@@ -291,4 +291,52 @@ describe('PublicReportScreen', () => {
     fireEvent.click(langBtn)
     expect(screen.getByText('تصاویر اور مقام')).toBeInTheDocument()
   })
+
+  it('submits to submit-public-report Edge Function when VITE_SUPABASE_URL is configured', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://proj.supabase.co')
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 'pub-id-1', reportNumber: 'PUB-R555' }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    try {
+      render(
+        <MemoryRouter initialEntries={['/report']}>
+          <Routes>
+            <Route path="/report" element={<PublicReportScreen />} />
+            <Route path="/report/track/:reportNumber" element={<div data-testid="track-page">Tracking Screen</div>} />
+          </Routes>
+        </MemoryRouter>,
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: /Enter location manually/i }))
+      fireEvent.change(screen.getByLabelText(/Area or Neighborhood/i), {
+        target: { value: 'Gulberg III' },
+      })
+      const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
+      const mockFile = new File(['fake-image'], 'rescue.jpg', { type: 'image/jpeg' })
+      fireEvent.change(fileInput, { target: { files: [mockFile] } })
+      fireEvent.click(screen.getByRole('button', { name: /Continue to Contact/i }))
+
+      fireEvent.change(screen.getByLabelText(/Mobile phone/i), {
+        target: { value: '0300 9876543' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: /Submit Emergency Report/i }))
+
+      await waitFor(() => {
+        expect(screen.getByTestId('track-page')).toBeInTheDocument()
+      })
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://proj.supabase.co/functions/v1/submit-public-report',
+        expect.objectContaining({
+          method: 'POST',
+        }),
+      )
+    } finally {
+      vi.unstubAllEnvs()
+      vi.unstubAllGlobals()
+    }
+  })
 })

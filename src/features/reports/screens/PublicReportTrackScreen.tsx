@@ -17,6 +17,7 @@ import {
   ArrowSquareOut,
 } from '@phosphor-icons/react'
 import { useDb } from '@/shared/hooks/useDb'
+import { supabase } from '@/shared/lib/supabase'
 import { getLocalPhoto } from '@/features/photos/domain/photos'
 import { maskPhoneNumber, maskCnic } from '@/features/reports/domain/privacyMask'
 import { useReportTrackSeo } from '@/features/reports/domain/reportSeo'
@@ -203,7 +204,24 @@ export function PublicReportTrackScreen() {
         }
       }
 
-      // 2. Fall back to localStorage if not found in DB
+      // 2. Query remote public tracker RPC when not found in local DB
+      if (!fetchedReport && typeof supabase?.rpc === 'function') {
+        try {
+          const { data } = await supabase.rpc('get_public_report_by_number', {
+            p_report_number: reportNumber,
+          })
+          if (data && typeof data === 'object') {
+            fetchedReport = data as Record<string, any>
+            if (Array.isArray(fetchedReport.photos) && fetchedReport.photos.length > 0) {
+              fetchedPhotos = fetchedReport.photos
+            }
+          }
+        } catch {
+          // Fall back to localStorage
+        }
+      }
+
+      // 3. Fall back to localStorage if not found in DB or remote RPC
       if (!fetchedReport) {
         try {
           const raw = localStorage.getItem('sanctuary_public_reports_v1')

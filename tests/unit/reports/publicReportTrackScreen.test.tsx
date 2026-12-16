@@ -388,5 +388,49 @@ describe('PublicReportTrackScreen', () => {
     expect(footer).toBeInTheDocument()
     expect(footer).toHaveAttribute('dir', 'ltr')
   })
+
+  it('fetches public report remotely via get_public_report_by_number RPC when not in local DB or cache', async () => {
+    const { supabase } = await import('@/shared/lib/supabase')
+    const prevRpc = (supabase as any).rpc
+    const rpcMock = vi.fn().mockResolvedValue({
+      data: {
+        id: 'pub-remote-1',
+        report_number: 'PUB-R777',
+        status: 'accepted',
+        species: 'Cat',
+        animal_count: 1,
+        life_stage: 'adult',
+        chief_complaint: 'Stuck in tree',
+        city: 'Lahore',
+        location_area: 'Johar Town',
+        org_name: 'PARC Rescue',
+        org_initials: 'PARC',
+        stage_logged_at: '2026-12-16T06:00:00Z',
+        stage_accepted_at: '2026-12-16T06:10:00Z',
+        created_at: '2026-12-16T06:00:00Z',
+        photos: [],
+      },
+      error: null,
+    })
+    ;(supabase as any).rpc = rpcMock
+
+    try {
+      render(
+        <MemoryRouter initialEntries={['/report/track/PUB-R777']}>
+          <Routes>
+            <Route path="/report/track/:reportNumber" element={<PublicReportTrackScreen />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Case #777' })).toBeInTheDocument()
+      expect(rpcMock).toHaveBeenCalledWith('get_public_report_by_number', {
+        p_report_number: 'PUB-R777',
+      })
+      expect(screen.getByText('Johar Town')).toBeInTheDocument()
+    } finally {
+      ;(supabase as any).rpc = prevRpc
+    }
+  })
 })
 
