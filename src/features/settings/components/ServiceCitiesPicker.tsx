@@ -1,5 +1,6 @@
 import { X } from '@phosphor-icons/react'
 import { getAllSupportedCities } from '@/features/reports/domain/pakistanLocations'
+import { SelectField } from '@/shared/ui/SelectField'
 
 export type ServiceCitiesPickerProps = {
   selectedCities: string[]
@@ -32,33 +33,16 @@ export function ServiceCitiesPicker({
   return (
     <div className="stack stack--tight">
       {safeSelected.length > 0 ? (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+        <div className="city-chips">
           {safeSelected.map((city) => (
-            <span
-              key={city}
-              className="chip"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                paddingRight: '0.4rem',
-              }}
-            >
+            <span key={city} className="city-chip">
               <span>{city}</span>
               {!disabled ? (
                 <button
                   type="button"
+                  className="city-chip__remove"
                   aria-label={`Remove ${city}`}
                   onClick={() => handleRemove(city)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    color: 'inherit',
-                  }}
                 >
                   <X size={13} weight="bold" aria-hidden />
                 </button>
@@ -73,21 +57,16 @@ export function ServiceCitiesPicker({
       )}
 
       {!disabled && available.length > 0 ? (
-        <select
-          aria-label="Add service city"
-          className="field__input"
+        <SelectField
+          label="Add service city"
+          hideLabel
           value=""
-          onChange={(e) => {
-            if (e.target.value) handleAdd(e.target.value)
+          placeholder="+ Add a city…"
+          options={available.map((city) => ({ value: city, label: city }))}
+          onChange={(city) => {
+            if (city) handleAdd(city)
           }}
-        >
-          <option value="">+ Add a city...</option>
-          {available.map((city) => (
-            <option key={city} value={city}>
-              {city}
-            </option>
-          ))}
-        </select>
+        />
       ) : null}
     </div>
   )

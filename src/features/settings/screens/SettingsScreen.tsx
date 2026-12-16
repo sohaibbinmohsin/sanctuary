@@ -97,6 +97,7 @@ export function SettingsScreen() {
   const [editingBranding, setEditingBranding] = useState(false)
   const [editingStatuses, setEditingStatuses] = useState(false)
   const [editingCategories, setEditingCategories] = useState(false)
+  const [editingServiceCities, setEditingServiceCities] = useState(false)
 
   const { data: orgRows } = useQuery<{
     logo_r2_key: string | null
@@ -617,34 +618,39 @@ export function SettingsScreen() {
       </div>
 
       {member?.role === 'admin' ? (
-        <>
-          <OrganizationModulesCard
-            enabledModules={member.enabledModules}
-            canManage={true}
-            onSave={async (modules) => {
-              if (!db || !member) return
-              await updateOrganizationModules(db, member.orgId, modules)
-            }}
-          />
+        <OrganizationModulesCard
+          enabledModules={member.enabledModules}
+          canManage={true}
+          onSave={async (modules) => {
+            if (!db || !member) return
+            await updateOrganizationModules(db, member.orgId, modules)
+          }}
+        />
+      ) : null}
+
+      <div className="settings-grid">
+        {member?.role === 'admin' ? (
           <div className="panel stack">
             <SettingsCardHead
               title="Service cities"
-              description="Cities where your organization accepts rescue reports. The first city is used as your default when logging reports."
-              editing={true}
-              onToggle={() => {}}
+              description={
+                editingServiceCities
+                  ? 'Cities where your organization accepts rescue reports. The first city is your default when logging reports.'
+                  : 'Cities where your organization accepts rescue reports.'
+              }
+              editing={editingServiceCities}
+              onToggle={() => setEditingServiceCities((open) => !open)}
             />
             <ServiceCitiesPicker
               selectedCities={member.serviceCities ?? []}
+              disabled={!editingServiceCities}
               onChange={(cities) => {
                 if (!db || !member) return
                 void updateOrgServiceCities(db, member.orgId, cities)
               }}
             />
           </div>
-        </>
-      ) : null}
-
-      <div className="settings-grid">
+        ) : null}
         <div className="panel stack">
           <SettingsCardHead
             title="Animal statuses"
