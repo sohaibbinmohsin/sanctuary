@@ -163,4 +163,16 @@ describe('ReportsListScreen Excel export & Urdu dir=auto', () => {
     const areaText = screen.getByText(/ماڈل ٹاؤن/)
     expect(areaText.closest('[dir="auto"]')).not.toBeNull()
   })
+
+  it('shows error alert when Export Excel fails', async () => {
+    mockBuildWorkbook.mockRejectedValueOnce(new Error('Excel error'))
+    render(
+      <MemoryRouter>
+        <ReportsListScreen />
+      </MemoryRouter>,
+    )
+    await screen.findByText('PR-2026-0001')
+    fireEvent.click(await screen.findByRole('button', { name: /Export Excel/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Excel error/i)
+  })
 })

@@ -139,4 +139,28 @@ describe('ReportDetailScreen Export PDF & Urdu dir=auto', () => {
     await screen.findByText('PR-2026-0042')
     expect(screen.queryByRole('button', { name: /Export PDF/i })).not.toBeInTheDocument()
   })
+
+  it('shows skippedPhotos notice and handles exportCasePdf errors cleanly', async () => {
+    mockExportCasePdf.mockResolvedValueOnce({
+      blob: new Blob(['pdf']),
+      filename: 'case-PR-2026-0042-2026-12-16.pdf',
+      skippedPhotos: 2,
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/reports/rep-1']}>
+        <Routes>
+          <Route path="/reports/:id" element={<ReportDetailScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const btn = await screen.findByRole('button', { name: /Export PDF/i })
+    fireEvent.click(btn)
+    expect(await screen.findByText(/2 photo\(s\) were unavailable offline/i)).toBeInTheDocument()
+
+    mockExportCasePdf.mockRejectedValueOnce(new Error('PDF failed'))
+    fireEvent.click(btn)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/PDF failed/i)
+  })
 })

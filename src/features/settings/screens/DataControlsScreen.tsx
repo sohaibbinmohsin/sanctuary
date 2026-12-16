@@ -119,7 +119,18 @@ export function DataControlsScreen() {
     }
   }
 
-  if (!loading && member && !isAdmin) {
+  if (loading) {
+    return (
+      <section className="screen settings-screen">
+        <PageHeader
+          title="Data controls"
+          subtitle="Loading organization permissions…"
+        />
+      </section>
+    )
+  }
+
+  if (!isAdmin) {
     return (
       <section className="screen settings-screen">
         <PageHeader
@@ -130,10 +141,10 @@ export function DataControlsScreen() {
           <p className="muted" style={{ margin: 0 }}>
             Only organization admins can access Data Controls and export shelter records.
           </p>
-          <Link to="/settings" className="button button--secondary">
+          <Button to="/settings" variant="secondary">
             <ArrowLeft weight="bold" size={16} aria-hidden />
             Back to Settings
-          </Link>
+          </Button>
         </div>
       </section>
     )
@@ -176,7 +187,7 @@ export function DataControlsScreen() {
       <div className="panel stack" style={{ marginBottom: '1.25rem' }}>
         <p className="section-label">Datasets</p>
         <div className="stack" style={{ gap: '0.5rem' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <label className="check-row">
             <input
               type="checkbox"
               checked={datasets.reports}
@@ -184,7 +195,7 @@ export function DataControlsScreen() {
             />
             <span>Rescue Reports (includes linked animals &amp; treatments in Excel)</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <label className="check-row">
             <input
               type="checkbox"
               checked={datasets.animals}
@@ -192,7 +203,7 @@ export function DataControlsScreen() {
             />
             <span>Animals (includes relationships)</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <label className="check-row">
             <input
               type="checkbox"
               checked={datasets.treatments}
@@ -200,7 +211,7 @@ export function DataControlsScreen() {
             />
             <span>Treatments</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <label className="check-row">
             <input
               type="checkbox"
               checked={datasets.ledger}
@@ -208,7 +219,7 @@ export function DataControlsScreen() {
             />
             <span>Ledger</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <label className="check-row">
             <input
               type="checkbox"
               checked={datasets.checklists}
@@ -290,7 +301,7 @@ export function DataControlsScreen() {
           ) : null}
         </div>
 
-        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <label className="check-row">
           <input
             type="checkbox"
             checked={includeArchived}
@@ -303,7 +314,7 @@ export function DataControlsScreen() {
         </label>
 
         {format === 'zip' ? (
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <label className="check-row">
             <input
               type="checkbox"
               checked={includeMedia}
@@ -320,19 +331,21 @@ export function DataControlsScreen() {
       <div className="panel stack">
         <p className="section-label">Format &amp; download</p>
         <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <label className="check-row">
             <input
               type="radio"
               name="export-format"
+              style={{ width: 'auto', height: 'auto', minHeight: 0, padding: 0 }}
               checked={format === 'zip'}
               onChange={() => setFormat('zip')}
             />
             <span>Complete Archive (.zip — CSVs, JSON, Excel, Media)</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <label className="check-row">
             <input
               type="radio"
               name="export-format"
+              style={{ width: 'auto', height: 'auto', minHeight: 0, padding: 0 }}
               checked={format === 'xlsx'}
               disabled={!datasets.reports}
               onChange={() => setFormat('xlsx')}

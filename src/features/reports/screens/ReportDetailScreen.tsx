@@ -59,6 +59,8 @@ export function ReportDetailScreen() {
   const [isLegalEditingOnly, setIsLegalEditingOnly] = useState(false)
   const [isDismissModalOpen, setIsDismissModalOpen] = useState(false)
   const [pdfBusy, setPdfBusy] = useState(false)
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null)
+  const [pdfError, setPdfError] = useState<string | null>(null)
   const [isShareModalOpen, setIsShareModalOpen] = useState(false)
   const [shareLoading, setShareLoading] = useState(false)
   const [sharedTrackUrl, setSharedTrackUrl] = useState<string | null>(null)
@@ -771,24 +773,56 @@ export function ReportDetailScreen() {
               className="quick-call-mini-btn"
               disabled={pdfBusy}
               onClick={async () => {
-                if (!db || !report || !member) return
+                if (!db || !report || !member || member.role !== 'admin') return
                 setPdfBusy(true)
+                setPdfError(null)
+                setPdfNotice(null)
                 try {
                   const photos = await getPhotosForReport(db, report.id)
-                  const linkedAnimal = report.animal_id
-                    ? await db.getOptional<{
-                        shelter_code: string
-                        name: string | null
-                        species: string
-                        status_label: string | null
-                      }>(
-                        `SELECT a.shelter_code, a.name, a.species, s.label as status_label
-                         FROM animals a
-                         LEFT JOIN animal_statuses s ON s.id = a.status_id
-                         WHERE a.id = ?`,
-                        [report.animal_id],
-                      )
-                    : null
+                  const linkedIds = new Set<string>()
+                  if (report.animal_id) linkedIds.add(report.animal_id)
+                  if (report.group_breakdown) {
+                    try {
+                      const parsed = JSON.parse(report.group_breakdown)
+                      if (Array.isArray(parsed)) {
+                        for (const item of parsed) {
+                          if (item && typeof item.animalId === 'string' && item.animalId) {
+                            linkedIds.add(item.animalId)
+                          }
+                          if (item && Array.isArray(item.animalIds)) {
+                            for (const aid of item.animalIds) {
+                              if (typeof aid === 'string' && aid) linkedIds.add(aid)
+                            }
+                          }
+                        }
+                      }
+                    } catch {
+                      // ignore non-JSON group_breakdown
+                    }
+                  }
+
+                  const linkedAnimals: Array<{
+                    shelter_code: string
+                    name: string | null
+                    species: string
+                    status_label: string | null
+                  }> = []
+                  for (const aid of linkedIds) {
+                    const row = await db.getOptional<{
+                      shelter_code: string
+                      name: string | null
+                      species: string
+                      status_label: string | null
+                    }>(
+                      `SELECT a.shelter_code, a.name, a.species, s.label as status_label
+                       FROM animals a
+                       LEFT JOIN animal_statuses s ON s.id = a.status_id
+                       WHERE a.id = ?`,
+                      [aid],
+                    )
+                    if (row) linkedAnimals.push(row)
+                  }
+
                   let logoDataUrl: string | null = null
                   try {
                     const logoBlob = await getLocalPartnerLogo(member.orgId)
@@ -803,11 +837,11 @@ export function ReportDetailScreen() {
                   } catch {
                     logoDataUrl = null
                   }
-                  const { blob, filename } = await exportCasePdf({
+                  const { blob, filename, skippedPhotos } = await exportCasePdf({
                     report,
                     orgName: member.orgName,
                     logoDataUrl,
-                    linkedAnimal,
+                    linkedAnimals,
                     photos,
                   })
                   const url = URL.createObjectURL(blob)
@@ -816,6 +850,13 @@ export function ReportDetailScreen() {
                   a.download = filename
                   a.click()
                   URL.revokeObjectURL(url)
+                  if (skippedPhotos > 0) {
+                    setPdfNotice(
+                      `PDF exported (${skippedPhotos} photo(s) were unavailable offline and skipped).`,
+                    )
+                  }
+                } catch (err) {
+                  setPdfError(err instanceof Error ? err.message : 'PDF export failed. Try again.')
                 } finally {
                   setPdfBusy(false)
                 }
@@ -826,6 +867,16 @@ export function ReportDetailScreen() {
             </button>
           ) : null}
         </div>
+        {pdfNotice ? (
+          <p className="field__hint" style={{ marginTop: '-0.5rem', marginBottom: '0.75rem' }}>
+            {pdfNotice}
+          </p>
+        ) : null}
+        {pdfError ? (
+          <p className="form-error" role="alert" style={{ marginTop: '-0.5rem', marginBottom: '0.75rem' }}>
+            {pdfError}
+          </p>
+        ) : null}
         {sharedTrackUrl ? (
           <p className="field__hint" style={{ marginTop: '-0.5rem', marginBottom: '0.75rem' }}>
             Public tracking link: <span className="font-mono">{sharedTrackUrl}</span>

@@ -116,6 +116,12 @@ describe('exportCasePdf', () => {
       expect(res.skippedPhotos).toBe(1)
       expect(mockAddImage).toHaveBeenCalled()
       expect(mockAddPage).toHaveBeenCalled()
+
+      const { toPng } = await import('html-to-image')
+      const toPngMock = toPng as ReturnType<typeof vi.fn>
+      expect(toPngMock).toHaveBeenCalled()
+      const [, pngOptions] = toPngMock.mock.calls[0]
+      expect(pngOptions.cacheBust).toBe(false)
     } finally {
       globalThis.Image = OriginalImage
     }

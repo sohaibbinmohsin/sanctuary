@@ -204,15 +204,22 @@ export function rescueReportsToCsv(rows: RescueReportCsvRow[]): string {
 
 export type ChecklistCsvRow = {
   check_date: string
-  item_label?: string | null
   shelter_code?: string | null
+  animal_name?: string | null
   checked_at?: string | null
+  checked_by?: string | null
 }
 
 export function checklistsToCsv(rows: ChecklistCsvRow[]): string {
   return toCsv(
-    ['check_date', 'item_label', 'shelter_code', 'checked_at'],
-    rows.map((r) => [r.check_date, r.item_label, r.shelter_code, r.checked_at]),
+    ['check_date', 'shelter_code', 'animal_name', 'checked_at', 'checked_by'],
+    rows.map((r) => [
+      r.check_date,
+      r.shelter_code,
+      r.animal_name,
+      r.checked_at,
+      r.checked_by,
+    ]),
   )
 }
 

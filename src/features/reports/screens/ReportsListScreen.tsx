@@ -80,6 +80,7 @@ export function ReportsListScreen() {
   const deferredQuery = useDeferredValue(searchQuery)
   const [loading, setLoading] = useState(() => !initialCache || initialCache.reports.length === 0)
   const [exportBusy, setExportBusy] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
   const scrollRestoredRef = useRef(false)
   const defaultSelectedRef = useRef(Boolean(initialCache))
   const displayLimitRef = useRef(initialCache?.displayLimit ?? PAGE_BATCH_SIZE)
@@ -368,6 +369,7 @@ export function ReportsListScreen() {
   const handleExportExcel = useCallback(async () => {
     if (!db || !member || member.role !== 'admin') return
     setExportBusy(true)
+    setExportError(null)
     try {
       const reportPhotos = await db.getAll<{ report_id: string }>(
         `SELECT report_id FROM report_photos WHERE org_id = ?`,
@@ -410,27 +412,53 @@ export function ReportsListScreen() {
       const linkedTreatments: LinkedTreatmentExcelRow[] = []
 
       const reportRows = filteredReports.map((r) => {
-        const linkedAnimal = r.animal_id ? animalById.get(r.animal_id) : undefined
-        if (linkedAnimal) {
-          linkedAnimals.push({
-            report_number: r.report_number ?? '',
-            shelter_code: linkedAnimal.shelter_code,
-            name: linkedAnimal.name,
-            species: linkedAnimal.species,
-            sex: linkedAnimal.sex,
-            status: linkedAnimal.status_label,
-            intake_date: linkedAnimal.intake_date,
-            notes: linkedAnimal.notes,
-          })
-          for (const t of treatments) {
-            if (t.animal_id === linkedAnimal.id) {
-              linkedTreatments.push({
-                report_number: r.report_number ?? '',
-                shelter_code: linkedAnimal.shelter_code,
-                treated_at: t.treated_at,
-                treatment_type: t.treatment_type,
-                notes: t.notes,
-              })
+        const linkedIds = new Set<string>()
+        if (r.animal_id) linkedIds.add(r.animal_id)
+        if (r.group_breakdown) {
+          try {
+            const parsed = JSON.parse(r.group_breakdown)
+            if (Array.isArray(parsed)) {
+              for (const item of parsed) {
+                if (item && typeof item.animalId === 'string' && item.animalId) {
+                  linkedIds.add(item.animalId)
+                }
+                if (item && Array.isArray(item.animalIds)) {
+                  for (const id of item.animalIds) {
+                    if (typeof id === 'string' && id) linkedIds.add(id)
+                  }
+                }
+              }
+            }
+          } catch {
+            // ignore non-JSON group_breakdown
+          }
+        }
+
+        const linkedCodes: string[] = []
+        for (const aid of linkedIds) {
+          const linkedAnimal = animalById.get(aid)
+          if (linkedAnimal) {
+            linkedCodes.push(linkedAnimal.shelter_code)
+            linkedAnimals.push({
+              report_number: r.report_number ?? '',
+              shelter_code: linkedAnimal.shelter_code,
+              name: linkedAnimal.name,
+              species: linkedAnimal.species,
+              sex: linkedAnimal.sex,
+              status: linkedAnimal.status_label,
+              intake_date: linkedAnimal.intake_date,
+              notes: linkedAnimal.notes,
+            })
+            for (const t of treatments) {
+              if (t.animal_id === linkedAnimal.id) {
+                linkedTreatments.push({
+                  report_number: r.report_number ?? '',
+                  shelter_code: linkedAnimal.shelter_code,
+                  treated_at: t.treated_at,
+                  treatment_type: t.treatment_type,
+                  notes: t.notes,
+                })
+              }
             }
           }
         }
@@ -460,7 +488,7 @@ export function ReportsListScreen() {
           stage_accepted_at: r.stage_accepted_at,
           stage_dispatched_at: r.stage_dispatched_at,
           stage_attended_at: r.stage_attended_at,
-          linked_animal_codes: linkedAnimal?.shelter_code ?? '',
+          linked_animal_codes: linkedCodes.join(', '),
           photo_count: photoCountByReport.get(r.id) ?? 0,
           archived: r.archived ?? 0,
           created_at: r.created_at,
@@ -492,6 +520,8 @@ export function ReportsListScreen() {
       a.download = `sanctuary-reports-${nowIso.slice(0, 10)}.xlsx`
       a.click()
       URL.revokeObjectURL(url)
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Excel export failed. Try again.')
     } finally {
       setExportBusy(false)
     }
@@ -532,6 +562,12 @@ export function ReportsListScreen() {
           ) : undefined
         }
       />
+
+      {exportError ? (
+        <p className="form-error" role="alert" style={{ marginBottom: '0.75rem' }}>
+          {exportError}
+        </p>
+      ) : null}
 
       {orgId ? (
         <OpenRequestsSection

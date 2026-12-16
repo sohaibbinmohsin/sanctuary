@@ -1,6 +1,5 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Link } from 'react-router-dom'
 import { useQuery } from '@powersync/react'
 import { useDb } from '@/shared/hooks/useDb'
 import {
@@ -922,9 +921,9 @@ export function SettingsScreen() {
             Export full archives or filtered rescue reports, animal records, and
             photos.
           </p>
-          <Link to="/settings/data" className="button button--secondary">
+          <Button to="/settings/data" variant="secondary">
             Open data controls
-          </Link>
+          </Button>
         </div>
       ) : null}
 

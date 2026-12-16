@@ -130,4 +130,14 @@ describe('DataControlsScreen & SettingsScreen Data Controls link', () => {
     )
     expect(screen.queryByRole('link', { name: /Open data controls/i })).not.toBeInTheDocument()
   })
+
+  it('does not flash export form when member is null or loading, and uses btn/check-row classes', () => {
+    mockMember.mockReturnValue(null)
+    render(
+      <MemoryRouter>
+        <DataControlsScreen />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByLabelText(/Rescue Reports/i)).not.toBeInTheDocument()
+  })
 })

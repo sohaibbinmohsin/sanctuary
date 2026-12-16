@@ -14,6 +14,7 @@ export type CasePdfInput = {
   orgName: string
   logoDataUrl?: string | null
   linkedAnimal?: CasePdfLinkedAnimal | null
+  linkedAnimals?: CasePdfLinkedAnimal[]
   photos: ReportPhoto[]
 }
 
@@ -32,6 +33,27 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     img.onload = () => resolve(img)
     img.onerror = (err) => reject(err)
     img.src = src
+  })
+}
+
+async function waitForPaintAndImages(rootEl: HTMLElement): Promise<void> {
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    await document.fonts.ready.catch(() => {})
+  }
+  const imgs = Array.from(rootEl.querySelectorAll('img'))
+  await Promise.all(
+    imgs.map((img) =>
+      typeof img.decode === 'function'
+        ? img.decode().catch(() => {})
+        : Promise.resolve(),
+    ),
+  )
+  await new Promise<void>((resolve) => {
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    } else {
+      setTimeout(resolve, 20)
+    }
   })
 }
 
@@ -64,15 +86,19 @@ export async function exportCasePdf(
   const dateStamp = exportedAt.slice(0, 10)
   const filename = `case-${input.report.report_number}-${dateStamp}.pdf`
 
-  const container = document.createElement('div')
-  container.style.position = 'fixed'
-  container.style.left = '-10000px'
-  container.style.top = '0'
-  container.style.width = '794px'
-  container.style.backgroundColor = '#ffffff'
-  document.body.appendChild(container)
+  // Render on-screen in a non-interactive overlay so Chromium paints and decodes fonts/images.
+  const host = document.createElement('div')
+  host.style.position = 'fixed'
+  host.style.left = '0'
+  host.style.top = '0'
+  host.style.width = '794px'
+  host.style.zIndex = '99999'
+  host.style.pointerEvents = 'none'
+  host.style.opacity = '0.01'
+  host.style.backgroundColor = '#ffffff'
+  document.body.appendChild(host)
 
-  const root = createRoot(container)
+  const root = createRoot(host)
   try {
     root.render(
       createElement(CasePdfTemplate, {
@@ -80,39 +106,74 @@ export async function exportCasePdf(
         orgName: input.orgName,
         logoDataUrl: input.logoDataUrl,
         linkedAnimal: input.linkedAnimal,
+        linkedAnimals: input.linkedAnimals,
         photos: templatePhotos,
         exportedAt,
       }),
     )
 
-    // Allow React 19 + images to flush layout
-    await new Promise((r) => setTimeout(r, 50))
+    await waitForPaintAndImages(host)
 
-    const dataUrl = await toPng(container, {
-      cacheBust: true,
-      backgroundColor: '#ffffff',
-      pixelRatio: 2,
-    })
+    const sections = Array.from(
+      host.querySelectorAll<HTMLElement>('[data-pdf-section]'),
+    )
+    const captureTargets =
+      sections.length > 0
+        ? sections
+        : [host.querySelector<HTMLElement>('[data-pdf-root]') ?? host]
 
-    const img = await loadImage(dataUrl)
     const { jsPDF } = await import('jspdf')
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
     const pageWidth = pdf.internal.pageSize.getWidth()
     const pageHeight = pdf.internal.pageSize.getHeight()
+    const marginX = 8
+    const marginY = 10
+    const contentWidth = pageWidth - marginX * 2
+    const usableHeight = pageHeight - marginY * 2
 
-    const imgWidthMm = pageWidth
-    const imgHeightMm = (img.height * imgWidthMm) / Math.max(img.width, 1)
+    let cursorY = marginY
+    let hasContentOnPage = false
 
-    let remainingHeight = imgHeightMm
-    let yOffset = 0
-    pdf.addImage(dataUrl, 'PNG', 0, yOffset, imgWidthMm, imgHeightMm)
-    remainingHeight -= pageHeight
+    for (const target of captureTargets) {
+      const dataUrl = await toPng(target, {
+        cacheBust: false,
+        backgroundColor: '#ffffff',
+        pixelRatio: 2,
+        style: {
+          margin: '0',
+          transform: 'none',
+        },
+      })
+      const img = await loadImage(dataUrl)
+      const imgHeightMm = (img.height * contentWidth) / Math.max(img.width, 1)
 
-    while (remainingHeight > 0.5) {
-      yOffset -= pageHeight
-      pdf.addPage()
-      pdf.addImage(dataUrl, 'PNG', 0, yOffset, imgWidthMm, imgHeightMm)
-      remainingHeight -= pageHeight
+      if (imgHeightMm <= usableHeight) {
+        if (hasContentOnPage && cursorY + imgHeightMm > pageHeight - marginY) {
+          pdf.addPage()
+          cursorY = marginY
+        }
+        pdf.addImage(dataUrl, 'PNG', marginX, cursorY, contentWidth, imgHeightMm)
+        cursorY += imgHeightMm + 4
+        hasContentOnPage = true
+      } else {
+        // Tall section: start on a fresh page if needed and slice cleanly
+        if (hasContentOnPage) {
+          pdf.addPage()
+          cursorY = marginY
+        }
+        let remaining = imgHeightMm
+        let offset = marginY
+        pdf.addImage(dataUrl, 'PNG', marginX, offset, contentWidth, imgHeightMm)
+        remaining -= usableHeight
+        while (remaining > 0.5) {
+          offset -= usableHeight
+          pdf.addPage()
+          pdf.addImage(dataUrl, 'PNG', marginX, offset, contentWidth, imgHeightMm)
+          remaining -= usableHeight
+        }
+        cursorY = marginY + (imgHeightMm % usableHeight || usableHeight) + 4
+        hasContentOnPage = true
+      }
     }
 
     const blob = pdf.output('blob')
@@ -123,6 +184,6 @@ export async function exportCasePdf(
     }
   } finally {
     root.unmount()
-    container.remove()
+    host.remove()
   }
 }

@@ -96,13 +96,15 @@ describe('csv export', () => {
     const checksCsv = checklistsToCsv([
       {
         check_date: '2026-12-16',
-        item_label: 'Morning Feeding',
         shelter_code: 'TOSC-0001',
+        animal_name: 'Sheru',
         checked_at: '2026-12-16T07:00:00Z',
+        checked_by: 'u-1',
       },
     ])
-    expect(checksCsv).toContain('Morning Feeding')
+    expect(checksCsv).toContain('Sheru')
     expect(checksCsv).toContain('TOSC-0001')
+    expect(checksCsv).toContain('u-1')
 
     const relCsv = animalRelationshipsToCsv([
       {

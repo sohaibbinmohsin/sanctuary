@@ -167,6 +167,9 @@ export async function runDataControlsExport(
   if (orgContext.role !== 'admin') {
     throw new Error('Only organization admins can export shelter data.')
   }
+  if (options.format === 'xlsx' && !options.datasets.reports) {
+    throw new Error('Reports dataset must be selected to export Reports Excel (.xlsx).')
+  }
 
   const nowIso = new Date().toISOString()
   const dateStamp = nowIso.slice(0, 10)
@@ -238,27 +241,53 @@ export async function runDataControlsExport(
     )
 
     reportRowsCsv = rawReports.map((r) => {
-      const linkedAnimal = r.animal_id ? animalById.get(r.animal_id) : undefined
-      if (linkedAnimal) {
-        linkedAnimalsForWorkbook.push({
-          report_number: r.report_number,
-          shelter_code: linkedAnimal.shelter_code,
-          name: linkedAnimal.name,
-          species: linkedAnimal.species,
-          sex: linkedAnimal.sex,
-          status: linkedAnimal.status_label,
-          intake_date: linkedAnimal.intake_date,
-          notes: linkedAnimal.notes,
-        })
-        for (const t of allOrgTreatments) {
-          if (t.animal_id === linkedAnimal.id) {
-            treatmentsForWorkbook.push({
-              report_number: r.report_number,
-              shelter_code: linkedAnimal.shelter_code,
-              treated_at: t.treated_at,
-              treatment_type: t.treatment_type,
-              notes: t.notes,
-            })
+      const linkedIds = new Set<string>()
+      if (r.animal_id) linkedIds.add(r.animal_id)
+      if (r.group_breakdown) {
+        try {
+          const parsed = JSON.parse(r.group_breakdown)
+          if (Array.isArray(parsed)) {
+            for (const item of parsed) {
+              if (item && typeof item.animalId === 'string' && item.animalId) {
+                linkedIds.add(item.animalId)
+              }
+              if (item && Array.isArray(item.animalIds)) {
+                for (const id of item.animalIds) {
+                  if (typeof id === 'string' && id) linkedIds.add(id)
+                }
+              }
+            }
+          }
+        } catch {
+          // ignore non-JSON group_breakdown
+        }
+      }
+
+      const linkedCodes: string[] = []
+      for (const aid of linkedIds) {
+        const linkedAnimal = animalById.get(aid)
+        if (linkedAnimal) {
+          linkedCodes.push(linkedAnimal.shelter_code)
+          linkedAnimalsForWorkbook.push({
+            report_number: r.report_number,
+            shelter_code: linkedAnimal.shelter_code,
+            name: linkedAnimal.name,
+            species: linkedAnimal.species,
+            sex: linkedAnimal.sex,
+            status: linkedAnimal.status_label,
+            intake_date: linkedAnimal.intake_date,
+            notes: linkedAnimal.notes,
+          })
+          for (const t of allOrgTreatments) {
+            if (t.animal_id === linkedAnimal.id) {
+              treatmentsForWorkbook.push({
+                report_number: r.report_number,
+                shelter_code: linkedAnimal.shelter_code,
+                treated_at: t.treated_at,
+                treatment_type: t.treatment_type,
+                notes: t.notes,
+              })
+            }
           }
         }
       }
@@ -301,7 +330,7 @@ export async function runDataControlsExport(
         stage_accepted_at: r.stage_accepted_at,
         stage_dispatched_at: r.stage_dispatched_at,
         stage_attended_at: r.stage_attended_at,
-        linked_animal_codes: linkedAnimal?.shelter_code ?? '',
+        linked_animal_codes: linkedCodes.join(', '),
         photo_count: photoCountByReport.get(r.id) ?? 0,
         archived: r.archived ?? 0,
         created_at: r.created_at,
@@ -373,14 +402,29 @@ export async function runDataControlsExport(
     csvFiles.push({ name: 'animals.csv', content: animalsToCsv(animalCsvRows) })
     jsonFiles.push({ name: 'animals.json', data: animalCsvRows })
 
-    const relationships = await db.getAll<AnimalRelationshipCsvRow>(
-      `SELECT a1.shelter_code as shelter_code, a2.shelter_code as related_shelter_code, ar.relationship_type, ar.created_at
+    const animalIds = new Set(animals.map((a) => a.id))
+    const rawRelationships = await db.getAll<
+      AnimalRelationshipCsvRow & { animal_id?: string; related_animal_id?: string }
+    >(
+      `SELECT ar.animal_id, ar.related_animal_id, a1.shelter_code as shelter_code, a2.shelter_code as related_shelter_code, ar.relationship_type, ar.created_at
        FROM animal_relationships ar
        LEFT JOIN animals a1 ON a1.id = ar.animal_id
        LEFT JOIN animals a2 ON a2.id = ar.related_animal_id
        WHERE ar.org_id = ?`,
       [orgContext.orgId],
     )
+    const relationships: AnimalRelationshipCsvRow[] = rawRelationships
+      .filter(
+        (rel) =>
+          (!rel.animal_id || animalIds.has(rel.animal_id)) &&
+          (!rel.related_animal_id || animalIds.has(rel.related_animal_id)),
+      )
+      .map(({ shelter_code, related_shelter_code, relationship_type, created_at }) => ({
+        shelter_code,
+        related_shelter_code,
+        relationship_type,
+        created_at,
+      }))
     csvFiles.push({
       name: 'animal_relationships.csv',
       content: animalRelationshipsToCsv(relationships),
@@ -388,7 +432,6 @@ export async function runDataControlsExport(
     jsonFiles.push({ name: 'animal_relationships.json', data: relationships })
 
     if (options.includeMedia && animals.length > 0) {
-      const animalIds = new Set(animals.map((a) => a.id))
       const codeById = new Map(animals.map((a) => [a.id, a.shelter_code]))
       const photos = await db.getAll<{
         id: string
@@ -478,9 +521,8 @@ export async function runDataControlsExport(
     appendDateRange(clauses, params, 'cc.check_date', options.dateFrom, options.dateTo)
 
     const checks = await db.getAll<ChecklistCsvRow>(
-      `SELECT cc.check_date, ci.label as item_label, a.shelter_code, cc.checked_at
+      `SELECT cc.check_date, a.shelter_code, a.name as animal_name, cc.checked_at, cc.checked_by
        FROM checklist_checks cc
-       LEFT JOIN checklist_items ci ON ci.id = cc.item_id
        LEFT JOIN animals a ON a.id = cc.animal_id
        WHERE ${clauses.join(' AND ')}
        ORDER BY cc.check_date DESC`,

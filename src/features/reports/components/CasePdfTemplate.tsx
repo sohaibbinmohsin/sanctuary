@@ -17,6 +17,7 @@ export type CasePdfTemplateProps = {
   orgName: string
   logoDataUrl?: string | null
   linkedAnimal?: CasePdfLinkedAnimal | null
+  linkedAnimals?: CasePdfLinkedAnimal[]
   photos: CasePdfPhoto[]
   exportedAt: string
 }
@@ -28,19 +29,56 @@ function fmtDate(iso?: string | null): string {
   return d.toLocaleString()
 }
 
+export function formatGroupBreakdown(raw: string | null | undefined): string | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw)
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      const parts = parsed
+        .map((p: { count?: number; lifeStage?: string; species?: string }) => {
+          const count = p.count || 1
+          const stage = p.lifeStage
+            ? p.lifeStage === 'adult'
+              ? 'Adult'
+              : 'Child'
+            : ''
+          const sp = p.species
+            ? p.species.charAt(0).toUpperCase() + p.species.slice(1)
+            : ''
+          return [count, stage, sp].filter(Boolean).join(' ')
+        })
+        .filter(Boolean)
+      return parts.length > 0 ? parts.join(' · ') : null
+    }
+  } catch {
+    // Non-JSON text fallback
+  }
+  return raw
+}
+
 export function CasePdfTemplate({
   report,
   orgName,
   logoDataUrl,
   linkedAnimal,
+  linkedAnimals,
   photos,
   exportedAt,
 }: CasePdfTemplateProps) {
+  const allLinkedAnimals =
+    linkedAnimals && linkedAnimals.length > 0
+      ? linkedAnimals
+      : linkedAnimal
+        ? [linkedAnimal]
+        : []
+  const groupSummary = formatGroupBreakdown(report.group_breakdown)
+
   return (
     <div
+      data-pdf-root="true"
       style={{
         width: '794px',
-        padding: '36px 40px',
+        padding: '32px 40px',
         backgroundColor: '#ffffff',
         color: '#18181b',
         fontFamily: 'system-ui, -apple-system, "Noto Nastaliq Urdu", "Noto Sans Arabic", sans-serif',
@@ -49,44 +87,43 @@ export function CasePdfTemplate({
         boxSizing: 'border-box',
       }}
     >
-      {/* Header */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          borderBottom: '2px solid #18181b',
-          paddingBottom: '14px',
-          marginBottom: '18px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          {logoDataUrl ? (
-            <img
-              src={logoDataUrl}
-              alt={orgName}
-              style={{ width: '44px', height: '44px', objectFit: 'contain', borderRadius: '6px' }}
-            />
-          ) : null}
-          <div>
-            <div style={{ fontSize: '18px', fontWeight: 700 }}>{orgName}</div>
-            <div style={{ fontSize: '12px', color: '#52525b' }}>
-              Rescue Case Dossier • Exported {fmtDate(exportedAt)}
+      {/* Header & Case Details */}
+      <div data-pdf-section="header-details" style={{ backgroundColor: '#ffffff', marginBottom: '16px' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            borderBottom: '2px solid #18181b',
+            paddingBottom: '14px',
+            marginBottom: '18px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            {logoDataUrl ? (
+              <img
+                src={logoDataUrl}
+                alt={orgName}
+                style={{ width: '44px', height: '44px', objectFit: 'contain', borderRadius: '6px' }}
+              />
+            ) : null}
+            <div>
+              <div style={{ fontSize: '18px', fontWeight: 700 }}>{orgName}</div>
+              <div style={{ fontSize: '12px', color: '#52525b' }}>
+                Rescue Case Dossier • Exported {fmtDate(exportedAt)}
+              </div>
+            </div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: '18px', fontWeight: 700, fontFamily: 'monospace' }}>
+              {report.report_number}
+            </div>
+            <div style={{ fontSize: '12px', textTransform: 'uppercase', color: '#3f3f46' }}>
+              Status: {report.status}
             </div>
           </div>
         </div>
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: '18px', fontWeight: 700, fontFamily: 'monospace' }}>
-            {report.report_number}
-          </div>
-          <div style={{ fontSize: '12px', textTransform: 'uppercase', color: '#3f3f46' }}>
-            Status: {report.status}
-          </div>
-        </div>
-      </div>
 
-      {/* Case & Complaint */}
-      <div style={{ marginBottom: '16px' }}>
         <h2 style={{ fontSize: '14px', fontWeight: 700, margin: '0 0 8px', borderBottom: '1px solid #e4e4e7', paddingBottom: '4px' }}>
           Case Details
         </h2>
@@ -106,10 +143,10 @@ export function CasePdfTemplate({
             {report.chief_complaint || '—'}
           </div>
         </div>
-        {report.group_breakdown ? (
+        {groupSummary ? (
           <div style={{ marginTop: '6px' }}>
-            <strong>Group Breakdown:</strong>{' '}
-            <span dir="auto">{report.group_breakdown}</span>
+            <strong>Group Roster:</strong>{' '}
+            <span dir="auto">{groupSummary}</span>
           </div>
         ) : null}
         {report.legal_notes ? (
@@ -131,7 +168,7 @@ export function CasePdfTemplate({
       </div>
 
       {/* Location */}
-      <div style={{ marginBottom: '16px' }}>
+      <div data-pdf-section="location" style={{ backgroundColor: '#ffffff', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '14px', fontWeight: 700, margin: '0 0 8px', borderBottom: '1px solid #e4e4e7', paddingBottom: '4px' }}>
           Location
         </h2>
@@ -156,7 +193,7 @@ export function CasePdfTemplate({
       </div>
 
       {/* Reporter Details (unredacted for admin) */}
-      <div style={{ marginBottom: '16px' }}>
+      <div data-pdf-section="reporter" style={{ backgroundColor: '#ffffff', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '14px', fontWeight: 700, margin: '0 0 8px', borderBottom: '1px solid #e4e4e7', paddingBottom: '4px' }}>
           Reporter Details
         </h2>
@@ -175,7 +212,7 @@ export function CasePdfTemplate({
       </div>
 
       {/* Stage Timeline */}
-      <div style={{ marginBottom: '16px' }}>
+      <div data-pdf-section="timeline" style={{ backgroundColor: '#ffffff', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '14px', fontWeight: 700, margin: '0 0 8px', borderBottom: '1px solid #e4e4e7', paddingBottom: '4px' }}>
           Stage Timeline
         </h2>
@@ -187,24 +224,31 @@ export function CasePdfTemplate({
         </div>
       </div>
 
-      {/* Linked Animal */}
-      {linkedAnimal ? (
-        <div style={{ marginBottom: '16px' }}>
+      {/* Linked Animals */}
+      {allLinkedAnimals.length > 0 ? (
+        <div data-pdf-section="linked-animals" style={{ backgroundColor: '#ffffff', marginBottom: '16px' }}>
           <h2 style={{ fontSize: '14px', fontWeight: 700, margin: '0 0 8px', borderBottom: '1px solid #e4e4e7', paddingBottom: '4px' }}>
-            Linked Animal
+            Linked Animal{allLinkedAnimals.length > 1 ? 's' : ''} ({allLinkedAnimals.length})
           </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 16px' }}>
-            <div><strong>Shelter Code:</strong> {linkedAnimal.shelter_code}</div>
-            <div><strong>Name:</strong> <span dir="auto">{linkedAnimal.name || '—'}</span></div>
-            <div><strong>Species:</strong> {linkedAnimal.species}</div>
-            <div><strong>Status:</strong> {linkedAnimal.status_label || '—'}</div>
+          <div style={{ display: 'grid', gap: '8px' }}>
+            {allLinkedAnimals.map((animal) => (
+              <div
+                key={animal.shelter_code}
+                style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '6px 12px' }}
+              >
+                <div><strong>Code:</strong> {animal.shelter_code}</div>
+                <div><strong>Name:</strong> <span dir="auto">{animal.name || '—'}</span></div>
+                <div><strong>Species:</strong> {animal.species}</div>
+                <div><strong>Status:</strong> {animal.status_label || '—'}</div>
+              </div>
+            ))}
           </div>
         </div>
       ) : null}
 
       {/* Attached Photos */}
       {photos.length > 0 ? (
-        <div>
+        <div data-pdf-section="photos" style={{ backgroundColor: '#ffffff' }}>
           <h2 style={{ fontSize: '14px', fontWeight: 700, margin: '0 0 8px', borderBottom: '1px solid #e4e4e7', paddingBottom: '4px' }}>
             Attached Photos ({photos.length})
           </h2>

@@ -204,5 +204,76 @@ describe('runDataControlsExport', () => {
     expect(zip.file('csv/animals.csv')).not.toBeNull()
     expect(zip.file('csv/checklists.csv')).not.toBeNull()
     expect(zip.file('reports.xlsx')).not.toBeNull()
+
+    const checklistCall = (db.getAll as ReturnType<typeof vi.fn>).mock.calls.find((c) =>
+      String(c[0]).includes('FROM checklist_checks'),
+    )
+    expect(checklistCall?.[0]).not.toContain('cc.item_id')
+    expect(checklistCall?.[0]).not.toContain('ci.label')
+  })
+
+  it('rejects format=xlsx when reports dataset is not selected', async () => {
+    const db = createMockDb({})
+    await expect(
+      runDataControlsExport(db, orgContext, {
+        datasets: {
+          reports: false,
+          animals: true,
+          treatments: false,
+          ledger: false,
+          checklists: false,
+        },
+        includeArchived: false,
+        includeMedia: false,
+        format: 'xlsx',
+      }),
+    ).rejects.toThrow(/reports/i)
+  })
+
+  it('filters animal_relationships to exported animals and resolves group_breakdown animals', async () => {
+    const db = createMockDb({
+      reports: [
+        {
+          id: 'r1',
+          report_number: 'PR-1',
+          status: 'attended',
+          animal_id: 'a1',
+          group_breakdown: JSON.stringify([
+            { id: 'g1', count: 2, species: 'dog', animalIds: ['a1', 'a2'] },
+          ]),
+          archived: 0,
+          created_at: '2026-12-10T08:00:00Z',
+        },
+      ],
+      animals: [
+        { id: 'a1', shelter_code: 'TOSC-0001', name: 'Buddy', species: 'dog', sex: 'male', status_label: 'In Care', intake_date: '2026-12-10' },
+        { id: 'a2', shelter_code: 'TOSC-0002', name: 'Max', species: 'dog', sex: 'male', status_label: 'In Care', intake_date: '2026-12-10' },
+      ],
+      relationships: [
+        { animal_id: 'a1', related_animal_id: 'a2', shelter_code: 'TOSC-0001', related_shelter_code: 'TOSC-0002', relationship_type: 'sibling', created_at: '2026-12-10' },
+        { animal_id: 'a-excluded', related_animal_id: 'a-other', shelter_code: 'TOSC-9999', related_shelter_code: 'TOSC-8888', relationship_type: 'parent', created_at: '2026-12-10' },
+      ],
+    })
+
+    const res = await runDataControlsExport(db, orgContext, {
+      datasets: {
+        reports: true,
+        animals: true,
+        treatments: false,
+        ledger: false,
+        checklists: false,
+      },
+      includeArchived: false,
+      includeMedia: false,
+      format: 'zip',
+    })
+
+    const zip = await JSZip.loadAsync(await readBlobBuffer(res.blob))
+    const relCsv = await zip.file('csv/animal_relationships.csv')!.async('string')
+    expect(relCsv).toContain('TOSC-0001')
+    expect(relCsv).not.toContain('TOSC-9999')
+
+    const reportsCsv = await zip.file('csv/rescue_reports.csv')!.async('string')
+    expect(reportsCsv).toContain('TOSC-0001, TOSC-0002')
   })
 })
