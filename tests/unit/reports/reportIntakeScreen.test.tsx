@@ -66,6 +66,9 @@ describe('ReportIntakeScreen', () => {
     fireEvent.change(screen.getByLabelText(/^Phone/i), {
       target: { value: '03001122334' },
     })
+    fireEvent.change(screen.getByLabelText(/^CNIC/i), {
+      target: { value: '4210112345671' },
+    })
 
     // Expect formatted phone and valid phone indicator
     expect(screen.getByDisplayValue('0300 1122334')).toBeInTheDocument()
@@ -89,7 +92,7 @@ describe('ReportIntakeScreen', () => {
         longitude: 74.347,
         reporterName: 'Kamran',
         reporterPhone: '0300 1122334',
-        reporterCnic: null,
+        reporterCnic: '42101-1234567-1',
         intakeSource: 'citizen',
         animalCount: 1,
         groupBreakdown: null,
@@ -143,9 +146,12 @@ describe('ReportIntakeScreen', () => {
     expect(screen.getByDisplayValue('Usman')).toBeInTheDocument()
     expect(screen.getByDisplayValue('0300 1234567')).toBeInTheDocument()
 
-    // Update chief complaint
+    // Update chief complaint and CNIC
     fireEvent.change(screen.getByLabelText(/Chief complaint \/ Injury/i), {
       target: { value: 'Fractured rear leg • Splint needed' },
+    })
+    fireEvent.change(screen.getByLabelText(/^CNIC/i), {
+      target: { value: '4210112345671' },
     })
 
     // Submit save changes
@@ -164,7 +170,7 @@ describe('ReportIntakeScreen', () => {
         longitude: null,
         reporterName: 'Usman',
         reporterPhone: '0300 1234567',
-        reporterCnic: null,
+        reporterCnic: '42101-1234567-1',
         legalNotes: null,
         intakeSource: 'citizen',
         animalCount: 1,
@@ -304,6 +310,15 @@ describe('ReportIntakeScreen', () => {
     fireEvent.change(screen.getByLabelText(/Area \/ Neighborhood/i), {
       target: { value: 'Clifton Block 4' },
     })
+    fireEvent.change(screen.getByLabelText(/^Phone/i), {
+      target: { value: '03001234567' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Name/i), {
+      target: { value: 'Usman Ali' },
+    })
+    fireEvent.change(screen.getByLabelText(/^CNIC/i), {
+      target: { value: '4210112345671' },
+    })
 
     // Click "Detect current location"
     const detectBtn = screen.getByRole('button', { name: /Detect current location/i })
@@ -391,12 +406,21 @@ describe('ReportIntakeScreen', () => {
     fireEvent.change(countInput, { target: { value: '4' } })
     expect(screen.getByText(/Litter of 4/i)).toBeInTheDocument()
 
-    // Fill required complaint & location
+    // Fill required complaint, location, and reporter fields
     fireEvent.change(screen.getByLabelText(/Chief complaint \/ Injury/i), {
       target: { value: 'Fledglings fell from nest' },
     })
     fireEvent.change(screen.getByLabelText(/Area \/ Neighborhood/i), {
       target: { value: 'Model Town' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Phone/i), {
+      target: { value: '03001234567' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Name/i), {
+      target: { value: 'Usman Ali' },
+    })
+    fireEvent.change(screen.getByLabelText(/^CNIC/i), {
+      target: { value: '4210112345671' },
     })
 
     // Submit
@@ -439,12 +463,21 @@ describe('ReportIntakeScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: /\+ Add another animal \/ species/i }))
     expect(screen.getByText(/Total: 3 animals/i)).toBeInTheDocument()
 
-    // Fill required complaint & location
+    // Fill required complaint, location, and reporter fields
     fireEvent.change(screen.getByLabelText(/Chief complaint \/ Injury/i), {
       target: { value: 'Abandoned animals after eviction' },
     })
     fireEvent.change(screen.getByLabelText(/Area \/ Neighborhood/i), {
       target: { value: 'Ichra' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Phone/i), {
+      target: { value: '03001234567' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Name/i), {
+      target: { value: 'Usman Ali' },
+    })
+    fireEvent.change(screen.getByLabelText(/^CNIC/i), {
+      target: { value: '4210112345671' },
     })
 
     // Submit
@@ -491,6 +524,12 @@ describe('ReportIntakeScreen', () => {
     expect(screen.getByDisplayValue('42101-1234567-1')).toBeInTheDocument()
     expect(screen.getByText(/Valid 13-digit CNIC/i)).toBeInTheDocument()
 
+    fireEvent.change(screen.getByLabelText(/^Phone/i), {
+      target: { value: '03001234567' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Name/i), {
+      target: { value: 'Usman Ali' },
+    })
     fireEvent.change(screen.getByLabelText(/Chief complaint \/ Injury/i), {
       target: { value: 'Limping' },
     })
@@ -580,5 +619,108 @@ describe('ReportIntakeScreen', () => {
     expect(photosHeader.compareDocumentPosition(categoryHeader)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     )
+  })
+
+  it('requires City, Area / Neighborhood, Phone, Name, and CNIC for Citizen Call', async () => {
+    vi.spyOn(domainModule, 'generateReportNumber').mockResolvedValue('PARC-R199')
+    const createReportSpy = vi.spyOn(domainModule, 'createRescueReport').mockResolvedValue({
+      id: 'rep-req',
+      org_id: 'org-1',
+      report_number: 'PARC-R199',
+    } as any)
+
+    const { container } = render(
+      <MemoryRouter>
+        <ReportIntakeScreen />
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText(/Chief complaint \/ Injury/i), {
+      target: { value: 'Injured paw' },
+    })
+
+    const form = container.querySelector('form') as HTMLFormElement
+    fireEvent.submit(form)
+    expect(await screen.findByText(/Please provide a location area/i)).toBeInTheDocument()
+
+    // Clear City and verify City is required
+    fireEvent.change(screen.getByLabelText(/^City/i), { target: { value: '' } })
+    fireEvent.submit(form)
+    expect(await screen.findByText(/Please provide a city/i)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/^City/i), { target: { value: 'Lahore' } })
+    fireEvent.change(screen.getByLabelText(/Area \/ Neighborhood/i), {
+      target: { value: 'Gulberg III' },
+    })
+    fireEvent.submit(form)
+    expect(await screen.findByText(/Please enter a valid phone number/i)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/^Phone/i), {
+      target: { value: '03001234567' },
+    })
+    fireEvent.submit(form)
+    expect(await screen.findByText(/Please enter the reporter name/i)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/^Name/i), {
+      target: { value: 'Usman Ali' },
+    })
+    fireEvent.submit(form)
+    expect(await screen.findByText(/Please enter a valid 13-digit CNIC/i)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/^CNIC/i), {
+      target: { value: '4210112345671' },
+    })
+    fireEvent.submit(form)
+
+    await waitFor(() => {
+      expect(createReportSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          city: 'Lahore',
+          locationArea: 'Gulberg III',
+          reporterPhone: '0300 1234567',
+          reporterName: 'Usman Ali',
+          reporterCnic: '42101-1234567-1',
+        }),
+      )
+    })
+  })
+
+  it('keeps reporter Phone, Name, and Ref # optional for Partner Transfer', async () => {
+    vi.spyOn(domainModule, 'generateReportNumber').mockResolvedValue('PARC-R200')
+    const createReportSpy = vi.spyOn(domainModule, 'createRescueReport').mockResolvedValue({
+      id: 'rep-partner',
+      org_id: 'org-1',
+      report_number: 'PARC-R200',
+      intake_source: 'partner_transfer',
+    } as any)
+
+    render(
+      <MemoryRouter>
+        <ReportIntakeScreen />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Partner Transfer' }))
+    fireEvent.change(screen.getByLabelText(/Chief complaint \/ Injury/i), {
+      target: { value: 'Post-op transfer' },
+    })
+    fireEvent.change(screen.getByLabelText(/Area \/ Neighborhood/i), {
+      target: { value: 'DHA Phase 5' },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /Log rescue report/i }))
+
+    await waitFor(() => {
+      expect(createReportSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          intakeSource: 'partner_transfer',
+          reporterPhone: null,
+          reporterName: null,
+          reporterCnic: null,
+        }),
+      )
+    })
   })
 })

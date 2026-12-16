@@ -137,8 +137,9 @@ describe('PublicReportScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: /Continue to Contact/i }))
 
     // Step 2: Contact & Submit
-    const phoneInput = screen.getByLabelText(/Mobile phone/i)
-    fireEvent.change(phoneInput, { target: { value: '0300 9876543' } })
+    fireEvent.change(screen.getByLabelText(/Mobile phone/i), { target: { value: '0300 9876543' } })
+    fireEvent.change(screen.getByLabelText(/Your name/i), { target: { value: 'Usman Ali' } })
+    fireEvent.change(screen.getByLabelText(/CNIC/i), { target: { value: '42101-1234567-1' } })
 
     const submitBtn = screen.getByRole('button', { name: /Submit Emergency Report/i })
     fireEvent.click(submitBtn)
@@ -178,8 +179,9 @@ describe('PublicReportScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: /Continue to Contact/i }))
 
     // Step 2: Contact
-    const phoneInput = screen.getByLabelText(/Mobile phone/i)
-    fireEvent.change(phoneInput, { target: { value: '0300 1112233' } })
+    fireEvent.change(screen.getByLabelText(/Mobile phone/i), { target: { value: '0300 1112233' } })
+    fireEvent.change(screen.getByLabelText(/Your name/i), { target: { value: 'Usman Ali' } })
+    fireEvent.change(screen.getByLabelText(/CNIC/i), { target: { value: '42101-1234567-1' } })
 
     const submitBtn = screen.getByRole('button', { name: /Submit Emergency Report/i })
     fireEvent.click(submitBtn)
@@ -214,6 +216,8 @@ describe('PublicReportScreen', () => {
 
     // Step 2
     fireEvent.change(screen.getByLabelText(/Mobile phone/i), { target: { value: '0300 1234567' } })
+    fireEvent.change(screen.getByLabelText(/Your name/i), { target: { value: 'Usman Ali' } })
+    fireEvent.change(screen.getByLabelText(/CNIC/i), { target: { value: '42101-1234567-1' } })
 
     // Fill honeypot
     const honeypot = document.querySelector('input[name="fax_number"]') as HTMLInputElement
@@ -252,6 +256,8 @@ describe('PublicReportScreen', () => {
 
     // Step 2: submit immediately (under 5000ms threshold)
     fireEvent.change(screen.getByLabelText(/Mobile phone/i), { target: { value: '0300 1234567' } })
+    fireEvent.change(screen.getByLabelText(/Your name/i), { target: { value: 'Usman Ali' } })
+    fireEvent.change(screen.getByLabelText(/CNIC/i), { target: { value: '42101-1234567-1' } })
     fireEvent.click(screen.getByRole('button', { name: /Submit Emergency Report/i }))
 
     await waitFor(() => {

@@ -222,11 +222,45 @@ describe('PublicReportStepContact', () => {
     expect(submitBtn).toBeDisabled()
   })
 
+  it('disables submit button when name or CNIC is empty', () => {
+    const { rerender } = render(
+      <PublicReportStepContact
+        draft={{ ...INITIAL_DRAFT, reporterPhone: '0300 1234567', reporterName: '', reporterCnic: '42101-1234567-1' }}
+        photos={[]}
+        submitting={false}
+        error={null}
+        onUpdate={vi.fn()}
+        onBack={vi.fn()}
+        onSubmit={vi.fn()}
+      />
+    )
+    const submitBtn = screen.getByRole('button', { name: /Submit Emergency Report/i })
+    expect(submitBtn).toBeDisabled()
+
+    rerender(
+      <PublicReportStepContact
+        draft={{ ...INITIAL_DRAFT, reporterPhone: '0300 1234567', reporterName: 'Usman Ali', reporterCnic: '' }}
+        photos={[]}
+        submitting={false}
+        error={null}
+        onUpdate={vi.fn()}
+        onBack={vi.fn()}
+        onSubmit={vi.fn()}
+      />
+    )
+    expect(submitBtn).toBeDisabled()
+  })
+
   it('enables submit button and calls onSubmit when valid', () => {
     const onSubmit = vi.fn()
     render(
       <PublicReportStepContact
-        draft={{ ...INITIAL_DRAFT, reporterPhone: '0300 1234567', reporterCnic: '' }}
+        draft={{
+          ...INITIAL_DRAFT,
+          reporterPhone: '0300 1234567',
+          reporterName: 'Usman Ali',
+          reporterCnic: '42101-1234567-1',
+        }}
         photos={[]}
         submitting={false}
         error={null}
@@ -247,7 +281,12 @@ describe('PublicReportStepContact', () => {
     const onSubmit = vi.fn()
     const { container } = render(
       <PublicReportStepContact
-        draft={{ ...INITIAL_DRAFT, reporterPhone: '0300 1234567' }}
+        draft={{
+          ...INITIAL_DRAFT,
+          reporterPhone: '0300 1234567',
+          reporterName: 'Usman Ali',
+          reporterCnic: '42101-1234567-1',
+        }}
         photos={[]}
         submitting={false}
         error={null}
