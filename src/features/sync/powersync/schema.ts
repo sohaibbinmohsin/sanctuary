@@ -9,6 +9,7 @@ const organizations = new Table({
   setup_completed: column.integer, // 0/1
   currency: column.text, // 'PKR' | 'USD'
   enabled_modules: column.text,
+  service_cities: column.text,
   created_at: column.text,
 })
 
@@ -204,6 +205,8 @@ const rescue_reports = new Table(
     animal_count: column.integer,
     group_breakdown: column.text,
     archived: column.integer,
+    is_public_broadcast: column.integer,
+    is_public_trackable: column.integer,
     created_at: column.text,
     updated_at: column.text,
   },
