@@ -10,7 +10,8 @@ import {
   NavigationArrow,
   PencilSimpleLine,
 } from '@phosphor-icons/react'
-import { PAKISTAN_CITIES, getAreasForCity, reverseGeocodeCoordinates } from '@/features/reports/domain/pakistanLocations'
+import { PAKISTAN_CITIES, getAreasForCity, reverseGeocodeCoordinates, isCentroidCoordinates } from '@/features/reports/domain/pakistanLocations'
+import { ReportLocationMap } from '@/features/reports/components/ReportLocationMap'
 import { requestCurrentPosition } from '@/features/reports/domain/coordinates'
 import { extractPhotoMetadata } from '@/features/reports/domain/exif'
 import { classifyReportPhoto } from '@/features/reports/domain/visionClassifier'
@@ -334,21 +335,33 @@ export function PublicReportStepLocation({
 
         {hasCoords && locationMode === 'auto' ? (
           <div className="public-report__loc-confirmed-card">
-            <div className="public-report__loc-confirmed-info">
-              <span className="public-report__loc-confirmed-title">
-                <Check size={16} weight="bold" aria-hidden /> {fromExif ? t.gpsExtractedFromPhoto : t.locationConfirmed}
-              </span>
-              <span className="public-report__loc-confirmed-coords">
-                {draft.latitude?.toFixed(4)}° N, {draft.longitude?.toFixed(4)}° E
-              </span>
+            <div className="public-report__loc-confirmed-header">
+              <div className="public-report__loc-confirmed-info">
+                <span className="public-report__loc-confirmed-title">
+                  <Check size={16} weight="bold" aria-hidden /> {fromExif ? t.gpsExtractedFromPhoto : t.locationConfirmed}
+                </span>
+                {draft.locationArea && draft.locationArea !== 'Current location' ? (
+                  <span className="public-report__loc-confirmed-coords">
+                    {draft.locationArea}{draft.city ? `, ${draft.city}` : ''}
+                  </span>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                className="public-report__loc-change-btn"
+                onClick={handleEnterManually}
+              >
+                {t.changeLocation}
+              </button>
             </div>
-            <button
-              type="button"
-              className="public-report__loc-change-btn"
-              onClick={handleEnterManually}
-            >
-              {t.changeLocation}
-            </button>
+            <div className="public-report__map-wrap">
+              <ReportLocationMap
+                latitude={draft.latitude!}
+                longitude={draft.longitude!}
+                areaName={draft.locationArea}
+                landmark={draft.locationLandmark}
+              />
+            </div>
           </div>
         ) : null}
 
@@ -437,6 +450,23 @@ export function PublicReportStepLocation({
                 onChange={(e) => onUpdate({ locationLandmark: e.target.value })}
               />
             </div>
+
+            {hasCoords ? (
+              <div className="public-report__map-wrap">
+                <ReportLocationMap
+                  latitude={draft.latitude!}
+                  longitude={draft.longitude!}
+                  areaName={draft.locationArea}
+                  landmark={draft.locationLandmark}
+                  isCentroid={isCentroidCoordinates(
+                    draft.latitude!,
+                    draft.longitude!,
+                    draft.locationArea,
+                    draft.city,
+                  )}
+                />
+              </div>
+            ) : null}
 
             <div style={{ marginTop: 'var(--space-1)' }}>
               <button
