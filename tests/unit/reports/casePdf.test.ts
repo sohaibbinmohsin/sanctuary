@@ -4,6 +4,8 @@ import type { RescueReport } from '@/features/reports/domain/rescueReports'
 
 const mockAddImage = vi.fn()
 const mockAddPage = vi.fn()
+const mockText = vi.fn()
+const mockSetPage = vi.fn()
 const mockOutput = vi.fn(() => new Blob(['pdf-bytes'], { type: 'application/pdf' }))
 const mockSave = vi.fn()
 
@@ -17,6 +19,14 @@ vi.mock('jspdf', () => ({
     },
     addImage: mockAddImage,
     addPage: mockAddPage,
+    getNumberOfPages: () => 2,
+    setPage: mockSetPage,
+    setDrawColor: vi.fn(),
+    line: vi.fn(),
+    setFontSize: vi.fn(),
+    setTextColor: vi.fn(),
+    getTextWidth: () => 80,
+    text: mockText,
     output: mockOutput,
     save: mockSave,
   })),
@@ -122,12 +132,19 @@ describe('exportCasePdf', () => {
       expect(toPngMock).toHaveBeenCalled()
       const [, pngOptions] = toPngMock.mock.calls[0]
       expect(pngOptions.cacheBust).toBe(false)
+      expect(mockSetPage).toHaveBeenCalledWith(1)
+      expect(mockSetPage).toHaveBeenCalledWith(2)
+      expect(mockText).toHaveBeenCalledWith(
+        'Sanctuary, a free software by The Mohsin Project Global',
+        expect.any(Number),
+        expect.any(Number),
+      )
     } finally {
       globalThis.Image = OriginalImage
     }
   })
 
-  it('renders formatted disposition/fields, walk-in N/A, shelter logo, and Sanctuary footer accreditation', async () => {
+  it('renders formatted disposition/fields, walk-in N/A, shelter logo, and orgInitials fallback', async () => {
     const { createElement } = await import('react')
     const { render, screen } = await import('@testing-library/react')
     const { CasePdfTemplate, formatPdfDisposition, formatPdfField } = await import(
@@ -137,10 +154,11 @@ describe('exportCasePdf', () => {
     expect(formatPdfDisposition('admitted_shelter')).toBe('Admitted')
     expect(formatPdfField('walk_in')).toBe('Walk In')
 
-    render(
+    const { rerender } = render(
       createElement(CasePdfTemplate, {
         report: { ...sampleReport, intake_source: 'walk_in', disposition_type: 'admitted_shelter' },
         orgName: 'PARC Lahore',
+        orgInitials: 'PARC',
         logoDataUrl: 'data:image/png;base64,AAA',
         photos: [],
         exportedAt: '2026-12-16T10:00:00Z',
@@ -151,8 +169,17 @@ describe('exportCasePdf', () => {
     expect(screen.getByText('Walk In')).toBeInTheDocument()
     expect(screen.getByText('Admitted')).toBeInTheDocument()
     expect(screen.getAllByText('N/A')).toHaveLength(2)
-    expect(
-      screen.getByText('Sanctuary, a free software by The Mohsin Project Global'),
-    ).toBeInTheDocument()
+
+    rerender(
+      createElement(CasePdfTemplate, {
+        report: sampleReport,
+        orgName: 'PARC Lahore',
+        orgInitials: 'PARC',
+        logoDataUrl: null,
+        photos: [],
+        exportedAt: '2026-12-16T10:00:00Z',
+      }),
+    )
+    expect(screen.getByText('PARC')).toBeInTheDocument()
   })
 })

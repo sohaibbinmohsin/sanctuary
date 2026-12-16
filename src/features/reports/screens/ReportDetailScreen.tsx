@@ -177,7 +177,15 @@ export function ReportDetailScreen() {
 
       let logoDataUrl: string | null = null
       try {
-        const logoBlob = await ensurePartnerLogoCached(member.orgId, member.orgLogoR2Key)
+        let logoR2Key = member.orgLogoR2Key
+        if (!logoR2Key) {
+          const orgRow = await db.getOptional<{ logo_r2_key: string | null }>(
+            `SELECT logo_r2_key FROM organizations WHERE id = ?`,
+            [member.orgId],
+          )
+          logoR2Key = orgRow?.logo_r2_key ?? null
+        }
+        const logoBlob = await ensurePartnerLogoCached(member.orgId, logoR2Key)
         if (logoBlob) {
           logoDataUrl = await new Promise<string>((resolve, reject) => {
             const r = new FileReader()
@@ -192,6 +200,7 @@ export function ReportDetailScreen() {
       const { blob, filename, skippedPhotos } = await exportCasePdf({
         report,
         orgName: member.orgName,
+        orgInitials: member.orgInitials,
         logoDataUrl,
         linkedAnimals,
         photos,

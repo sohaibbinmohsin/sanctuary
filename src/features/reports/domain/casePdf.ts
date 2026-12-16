@@ -9,9 +9,13 @@ import {
   type CasePdfPhoto,
 } from '@/features/reports/components/CasePdfTemplate'
 
+export const CASE_PDF_FOOTER_TEXT =
+  'Sanctuary, a free software by The Mohsin Project Global'
+
 export type CasePdfInput = {
   report: RescueReport
   orgName: string
+  orgInitials?: string | null
   logoDataUrl?: string | null
   linkedAnimal?: CasePdfLinkedAnimal | null
   linkedAnimals?: CasePdfLinkedAnimal[]
@@ -34,6 +38,24 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     img.onerror = (err) => reject(err)
     img.src = src
   })
+}
+
+async function loadTmpLogoPng(): Promise<string | null> {
+  if (typeof document === 'undefined') return null
+  try {
+    const img = await loadImage('/mohsin-project-logo.svg')
+    const w = 140
+    const h = 80
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    ctx.drawImage(img, 0, 0, w, h)
+    return canvas.toDataURL('image/png')
+  } catch {
+    return null
+  }
 }
 
 async function waitForPaintAndImages(rootEl: HTMLElement): Promise<void> {
@@ -104,6 +126,7 @@ export async function exportCasePdf(
       createElement(CasePdfTemplate, {
         report: input.report,
         orgName: input.orgName,
+        orgInitials: input.orgInitials,
         logoDataUrl: input.logoDataUrl,
         linkedAnimal: input.linkedAnimal,
         linkedAnimals: input.linkedAnimals,
@@ -127,11 +150,12 @@ export async function exportCasePdf(
     const pageWidth = pdf.internal.pageSize.getWidth()
     const pageHeight = pdf.internal.pageSize.getHeight()
     const marginX = 8
-    const marginY = 10
+    const marginTop = 10
+    const marginBottom = 16
     const contentWidth = pageWidth - marginX * 2
-    const usableHeight = pageHeight - marginY * 2
+    const usableHeight = pageHeight - marginTop - marginBottom
 
-    let cursorY = marginY
+    let cursorY = marginTop
     let hasContentOnPage = false
 
     for (const target of captureTargets) {
@@ -148,21 +172,20 @@ export async function exportCasePdf(
       const imgHeightMm = (img.height * contentWidth) / Math.max(img.width, 1)
 
       if (imgHeightMm <= usableHeight) {
-        if (hasContentOnPage && cursorY + imgHeightMm > pageHeight - marginY) {
+        if (hasContentOnPage && cursorY + imgHeightMm > pageHeight - marginBottom) {
           pdf.addPage()
-          cursorY = marginY
+          cursorY = marginTop
         }
         pdf.addImage(dataUrl, 'PNG', marginX, cursorY, contentWidth, imgHeightMm)
         cursorY += imgHeightMm + 4
         hasContentOnPage = true
       } else {
-        // Tall section: start on a fresh page if needed and slice cleanly
         if (hasContentOnPage) {
           pdf.addPage()
-          cursorY = marginY
+          cursorY = marginTop
         }
         let remaining = imgHeightMm
-        let offset = marginY
+        let offset = marginTop
         pdf.addImage(dataUrl, 'PNG', marginX, offset, contentWidth, imgHeightMm)
         remaining -= usableHeight
         while (remaining > 0.5) {
@@ -171,8 +194,37 @@ export async function exportCasePdf(
           pdf.addImage(dataUrl, 'PNG', marginX, offset, contentWidth, imgHeightMm)
           remaining -= usableHeight
         }
-        cursorY = marginY + (imgHeightMm % usableHeight || usableHeight) + 4
+        cursorY = marginTop + (imgHeightMm % usableHeight || usableHeight) + 4
         hasContentOnPage = true
+      }
+    }
+
+    // Draw accreditation footer + TMPG logo at the bottom of every PDF page
+    const tmpgLogoPng = await loadTmpLogoPng()
+    const totalPages =
+      typeof pdf.getNumberOfPages === 'function' ? pdf.getNumberOfPages() : 1
+    for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+      if (typeof pdf.setPage === 'function') {
+        pdf.setPage(pageNum)
+      }
+      const lineY = pageHeight - 13
+      const textY = pageHeight - 7.5
+      pdf.setDrawColor?.(228, 228, 231)
+      pdf.line?.(marginX, lineY, pageWidth - marginX, lineY)
+      pdf.setFontSize?.(8.5)
+      pdf.setTextColor?.(113, 113, 122)
+      const textWidth =
+        typeof pdf.getTextWidth === 'function'
+          ? pdf.getTextWidth(CASE_PDF_FOOTER_TEXT)
+          : 78
+      const logoW = tmpgLogoPng ? 7.5 : 0
+      const logoH = 4.3
+      const gap = tmpgLogoPng ? 2 : 0
+      const totalWidth = textWidth + gap + logoW
+      const startX = (pageWidth - totalWidth) / 2
+      pdf.text?.(CASE_PDF_FOOTER_TEXT, startX, textY)
+      if (tmpgLogoPng) {
+        pdf.addImage(tmpgLogoPng, 'PNG', startX + textWidth + gap, textY - 3.3, logoW, logoH)
       }
     }
 

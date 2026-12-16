@@ -29,28 +29,41 @@ describe('mediaFetch & archiveBuilder', () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response(new Blob(['remote-bytes']), { status: 200 }))
+      .mockRejectedValueOnce(new Error('CORS blocked'))
+      .mockRejectedValueOnce(new Error('CORS blocked'))
+      .mockResolvedValueOnce(new Response(new Blob(['proxy-bytes']), { status: 200 }))
       .mockRejectedValueOnce(new Error('Network offline'))
       .mockRejectedValueOnce(new Error('Network offline'))
+      .mockRejectedValueOnce(new Error('Proxy offline'))
 
     const progressCalls: Array<[number, number]> = []
     const result = await fetchExportMedia(
       [
-        { id: 'local-1', kind: 'report', r2Key: 'reports/1.jpg', zipPath: 'reports/PR-1.jpg' },
-        { id: 'remote-ok', kind: 'animal', r2Key: 'animals/2.jpg', zipPath: 'animals/A-2.jpg' },
-        { id: 'remote-fail', kind: 'ledger', r2Key: 'ledger/3.jpg', zipPath: 'ledger/L-3.jpg' },
+        { id: 'local-1', kind: 'report', r2Key: 'https://r2.example.com/1.jpg', zipPath: 'reports/PR-1.jpg' },
+        { id: 'remote-ok', kind: 'animal', r2Key: 'https://r2.example.com/2.jpg', zipPath: 'animals/A-2.jpg' },
+        { id: 'remote-proxy', kind: 'report', r2Key: 'https://r2.example.com/2b.jpg', zipPath: 'reports/PR-2b.jpg' },
+        { id: 'remote-fail', kind: 'ledger', r2Key: 'https://r2.example.com/3.jpg', zipPath: 'ledger/L-3.jpg' },
       ],
       (done, total) => progressCalls.push([done, total]),
     )
 
-    expect(fetchSpy).toHaveBeenCalledTimes(3)
-    expect(result.files).toHaveLength(2)
-    expect(result.files.map((f) => f.zipPath)).toEqual(['reports/PR-1.jpg', 'animals/A-2.jpg'])
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining('/api/media-proxy?url='),
+      expect.any(Object),
+    )
+    expect(result.files).toHaveLength(3)
+    expect(result.files.map((f) => f.zipPath)).toEqual([
+      'reports/PR-1.jpg',
+      'animals/A-2.jpg',
+      'reports/PR-2b.jpg',
+    ])
     expect(result.skipped).toHaveLength(1)
     expect(result.skipped[0].id).toBe('remote-fail')
     expect(progressCalls).toEqual([
-      [1, 3],
-      [2, 3],
-      [3, 3],
+      [1, 4],
+      [2, 4],
+      [3, 4],
+      [4, 4],
     ])
   })
 

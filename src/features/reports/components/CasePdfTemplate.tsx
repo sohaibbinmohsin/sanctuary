@@ -15,6 +15,7 @@ export type CasePdfPhoto = {
 export type CasePdfTemplateProps = {
   report: RescueReport
   orgName: string
+  orgInitials?: string | null
   logoDataUrl?: string | null
   linkedAnimal?: CasePdfLinkedAnimal | null
   linkedAnimals?: CasePdfLinkedAnimal[]
@@ -79,6 +80,7 @@ export function formatGroupBreakdown(raw: string | null | undefined): string | n
 export function CasePdfTemplate({
   report,
   orgName,
+  orgInitials: orgInitialsProp,
   logoDataUrl,
   linkedAnimal,
   linkedAnimals,
@@ -93,13 +95,15 @@ export function CasePdfTemplate({
         : []
   const groupSummary = formatGroupBreakdown(report.group_breakdown)
   const isWalkIn = report.intake_source === 'walk_in'
-  const orgInitials = orgName
-    .trim()
-    .split(/\s+/)
-    .map((w) => w[0] ?? '')
-    .join('')
-    .slice(0, 3)
-    .toUpperCase()
+  const orgInitials =
+    orgInitialsProp?.trim() ||
+    orgName
+      .trim()
+      .split(/\s+/)
+      .map((w) => w[0] ?? '')
+      .join('')
+      .slice(0, 4)
+      .toUpperCase()
 
   return (
     <div
@@ -335,22 +339,6 @@ export function CasePdfTemplate({
           </div>
         </div>
       ) : null}
-
-      {/* Footer Accreditation */}
-      <div
-        data-pdf-section="footer"
-        style={{
-          borderTop: '1px solid #e4e4e7',
-          paddingTop: '10px',
-          marginTop: '16px',
-          fontSize: '11px',
-          color: '#71717a',
-          textAlign: 'center',
-          backgroundColor: '#ffffff',
-        }}
-      >
-        Sanctuary, a free software by The Mohsin Project Global
-      </div>
     </div>
   )
 }

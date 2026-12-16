@@ -30,25 +30,37 @@ function yieldToMain(): Promise<void> {
 }
 
 async function fetchRemoteBlob(url: string): Promise<{ blob: Blob | null; reason: string }> {
+  let lastReason = 'fetch_failed'
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const res = await fetch(url, { cache: 'no-store', mode: 'cors' })
       if (res.ok) {
         return { blob: await res.blob(), reason: '' }
       }
+      lastReason = `http_${res.status}`
       if (res.status >= 400 && res.status < 500) {
-        return { blob: null, reason: `http_${res.status}` }
+        break
       }
     } catch (err) {
-      if (attempt === 1) {
-        return {
-          blob: null,
-          reason: err instanceof Error ? err.message : 'fetch_failed',
-        }
-      }
+      lastReason = err instanceof Error ? err.message : 'fetch_failed'
     }
   }
-  return { blob: null, reason: 'fetch_failed' }
+
+  // Fallback through same-origin Vercel proxy if R2 GET CORS blocked browser fetch
+  if (typeof window !== 'undefined' && url.startsWith('https://')) {
+    try {
+      const proxyUrl = `/api/media-proxy?url=${encodeURIComponent(url)}`
+      const res = await fetch(proxyUrl, { cache: 'no-store' })
+      if (res.ok) {
+        return { blob: await res.blob(), reason: '' }
+      }
+      lastReason = `proxy_http_${res.status}`
+    } catch (err) {
+      lastReason = err instanceof Error ? err.message : lastReason
+    }
+  }
+
+  return { blob: null, reason: lastReason }
 }
 
 export async function fetchExportMedia(
