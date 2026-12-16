@@ -13,7 +13,6 @@
 // - delete: deletes the object in R2 from the edge function (no browser CORS needed)
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1'
-import { consumeRateLimit } from '../_shared/rateLimit.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -204,71 +203,9 @@ Deno.serve(async (req) => {
   try {
     const rawBody = (await req.json()) as {
       key?: string
-      action?: 'upload' | 'delete' | 'public-upload'
+      action?: 'upload' | 'delete'
       captureToken?: string
       photoId?: string
-    }
-
-    if (rawBody.action === 'public-upload') {
-      const publicKey = rawBody.key?.replace(/^\/+/, '') ?? ''
-      const publicReportKeyPattern =
-        /^public\/reports\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/i
-      if (!publicReportKeyPattern.test(publicKey)) {
-        return new Response(JSON.stringify({ error: 'Invalid public report key' }), {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        })
-      }
-
-      const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
-      const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-      if (supabaseUrl && serviceRoleKey) {
-        const admin = createClient(supabaseUrl, serviceRoleKey)
-        const ip =
-          req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
-        const rl = await consumeRateLimit(admin, {
-          bucketKey: `r2-public:${ip}`,
-          limit: 20,
-          windowSeconds: 60,
-        })
-        if (!rl.allowed) {
-          return new Response(JSON.stringify({ error: 'Rate limit exceeded' }), {
-            status: 429,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          })
-        }
-      }
-
-      const accessKeyId = Deno.env.get('R2_ACCESS_KEY_ID') ?? ''
-      const secretAccessKey = Deno.env.get('R2_SECRET_ACCESS_KEY') ?? ''
-      const bucket = Deno.env.get('R2_BUCKET') ?? ''
-      const endpoint = normalizeEndpoint(Deno.env.get('R2_ENDPOINT') ?? '')
-      const publicBase = (Deno.env.get('R2_PUBLIC_BASE_URL') ?? '').replace(
-        /\/$/,
-        '',
-      )
-
-      if (!accessKeyId || !secretAccessKey || !bucket || !endpoint) {
-        const reqUrl = new URL(req.url)
-        reqUrl.search = `?mock=upload&key=${encodeURIComponent(publicKey)}`
-        return new Response(
-          JSON.stringify({ uploadUrl: reqUrl.toString(), publicUrl: publicKey }),
-          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-        )
-      }
-
-      const uploadUrl = await signedR2Url({
-        method: 'PUT',
-        key: publicKey,
-        accessKeyId,
-        secretAccessKey,
-        bucket,
-        endpoint,
-      })
-      const publicUrl = publicBase ? `${publicBase}/${publicKey}` : publicKey
-      return new Response(JSON.stringify({ uploadUrl, publicUrl }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
     }
 
     const authHeader = req.headers.get('Authorization')

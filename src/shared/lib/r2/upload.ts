@@ -87,10 +87,20 @@ export async function requestPublicReportUpload(
   if (!supabaseUrl) {
     throw new Error('VITE_SUPABASE_URL is not set')
   }
-  const res = await fetch(`${supabaseUrl}/functions/v1/r2-sign`, {
+  const anonKey =
+    import.meta.env.VITE_SUPABASE_ANON_KEY ||
+    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    ''
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(anonKey
+      ? { apikey: anonKey, Authorization: `Bearer ${anonKey}` }
+      : {}),
+  }
+  const res = await fetch(`${supabaseUrl}/functions/v1/public-report-upload`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ key, action: 'public-upload' }),
+    headers,
+    body: JSON.stringify({ key }),
   })
   if (!res.ok) {
     throw new Error(`Public signed URL request failed: ${res.status}`)
