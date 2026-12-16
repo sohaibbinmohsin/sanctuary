@@ -213,6 +213,24 @@ export function PublicReportStepLocation({
     }
   }
 
+  function handleMapPinMove({ latitude, longitude }: { latitude: number; longitude: number }) {
+    if (locationMode === 'auto') {
+      const geo = reverseGeocodeCoordinates({ latitude, longitude })
+      onUpdate({
+        latitude,
+        longitude,
+        ...(geo
+          ? {
+              city: geo.cityName,
+              locationArea: geo.areaName || draft.locationArea || 'Current location',
+            }
+          : {}),
+      })
+      return
+    }
+    onUpdate({ latitude, longitude })
+  }
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (photos.length === 0) return
@@ -360,8 +378,12 @@ export function PublicReportStepLocation({
                 longitude={draft.longitude!}
                 areaName={draft.locationArea}
                 landmark={draft.locationLandmark}
+                onLocationChange={handleMapPinMove}
               />
             </div>
+            <p className="public-report__hint" style={{ margin: 0 }}>
+              Drag the pin or tap the map to adjust the exact spot.
+            </p>
           </div>
         ) : null}
 
@@ -452,19 +474,25 @@ export function PublicReportStepLocation({
             </div>
 
             {hasCoords ? (
-              <div className="public-report__map-wrap">
-                <ReportLocationMap
-                  latitude={draft.latitude!}
-                  longitude={draft.longitude!}
-                  areaName={draft.locationArea}
-                  landmark={draft.locationLandmark}
-                  isCentroid={isCentroidCoordinates(
-                    draft.latitude!,
-                    draft.longitude!,
-                    draft.locationArea,
-                    draft.city,
-                  )}
-                />
+              <div className="stack" style={{ gap: 'var(--space-1)' }}>
+                <div className="public-report__map-wrap">
+                  <ReportLocationMap
+                    latitude={draft.latitude!}
+                    longitude={draft.longitude!}
+                    areaName={draft.locationArea}
+                    landmark={draft.locationLandmark}
+                    isCentroid={isCentroidCoordinates(
+                      draft.latitude!,
+                      draft.longitude!,
+                      draft.locationArea,
+                      draft.city,
+                    )}
+                    onLocationChange={handleMapPinMove}
+                  />
+                </div>
+                <p className="public-report__hint" style={{ margin: 0 }}>
+                  Drag the pin or tap the map to adjust the exact spot.
+                </p>
               </div>
             ) : null}
 
