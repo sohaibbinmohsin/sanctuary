@@ -15,7 +15,6 @@ import {
 import { PublicReportStepContact } from '@/features/reports/components/public/PublicReportStepContact'
 import { useReportSeo } from '@/features/reports/domain/reportSeo'
 import { useReportLanguage } from '@/features/reports/hooks/useReportLanguage'
-import { formatReportNumber } from './PublicReportTrackScreen'
 import '@/features/reports/publicReport.css'
 
 export interface PublicReportScreenProps {
@@ -358,7 +357,7 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
 
       clearDraft()
       setSubmitting(false)
-      navigate(`/report/track/${formatReportNumber(reportNumber)}`)
+      navigate(`/report/track/${reportNumber}`)
     } catch (err) {
       setSubmitting(false)
       setError(err instanceof Error ? err.message : 'Failed to submit report.')
