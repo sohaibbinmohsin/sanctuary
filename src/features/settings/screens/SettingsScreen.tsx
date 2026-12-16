@@ -102,7 +102,6 @@ export function SettingsScreen() {
   const [editingBranding, setEditingBranding] = useState(false)
   const [editingStatuses, setEditingStatuses] = useState(false)
   const [editingCategories, setEditingCategories] = useState(false)
-  const [editingServiceCities, setEditingServiceCities] = useState(false)
 
   const { data: orgRows } = useQuery<{
     logo_r2_key: string | null
@@ -559,7 +558,7 @@ export function SettingsScreen() {
 
       <div className="panel stack" style={{ marginBottom: '1.25rem' }}>
         <SettingsCardHead
-          title="Partner profile & branding"
+          title="Partner profile"
           description="Shown on your public page, share images, and assigned rescue reports."
           editing={editingBranding}
           onToggle={() => {
@@ -593,6 +592,20 @@ export function SettingsScreen() {
             </label>
             {partnerNameError ? (
               <p className="form-error">{partnerNameError}</p>
+            ) : null}
+            {member?.role === 'admin' ? (
+              <div className="stack" style={{ gap: '0.35rem' }}>
+                <span className="muted" style={{ fontSize: '0.875rem' }}>
+                  Service cities · First city is your default when logging reports
+                </span>
+                <ServiceCitiesPicker
+                  selectedCities={member.serviceCities ?? []}
+                  onChange={(cities) => {
+                    if (!db || !member) return
+                    void updateOrgServiceCities(db, member.orgId, cities)
+                  }}
+                />
+              </div>
             ) : null}
             <label className="stack" style={{ gap: '0.35rem' }}>
               <span className="muted" style={{ fontSize: '0.875rem' }}>
@@ -712,6 +725,11 @@ export function SettingsScreen() {
                 >
                   {partnerDisplayName || 'No partner name yet'}
                 </p>
+                {(member?.serviceCities?.length ?? 0) > 0 ? (
+                  <p className="settings-identity__cities">
+                    {(member?.serviceCities ?? []).join(' · ')}
+                  </p>
+                ) : null}
               </div>
             </div>
             {savedDescription ? (
@@ -773,28 +791,6 @@ export function SettingsScreen() {
       ) : null}
 
       <div className="settings-grid">
-        {member?.role === 'admin' ? (
-          <div className="panel stack">
-            <SettingsCardHead
-              title="Service cities"
-              description={
-                editingServiceCities
-                  ? 'Cities where your organization accepts rescue reports. The first city is your default when logging reports.'
-                  : 'Cities where your organization accepts rescue reports.'
-              }
-              editing={editingServiceCities}
-              onToggle={() => setEditingServiceCities((open) => !open)}
-            />
-            <ServiceCitiesPicker
-              selectedCities={member.serviceCities ?? []}
-              disabled={!editingServiceCities}
-              onChange={(cities) => {
-                if (!db || !member) return
-                void updateOrgServiceCities(db, member.orgId, cities)
-              }}
-            />
-          </div>
-        ) : null}
         <div className="panel stack">
           <SettingsCardHead
             title="Animal statuses"

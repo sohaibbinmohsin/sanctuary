@@ -11,7 +11,7 @@ export type ReportDraftState = {
   speciesPreset: string
   speciesOther: string
   avianSubtype: string
-  lifeStage: 'adult' | 'child'
+  lifeStage: 'adult' | 'child' | null
   chiefComplaint: string
   city: string
   locationArea: string
@@ -32,10 +32,10 @@ export const INITIAL_DRAFT: ReportDraftState = {
   intakeCountMode: 'single',
   litterComposition: 'offspring_only',
   animalCount: 1,
-  speciesPreset: 'Dog',
+  speciesPreset: '',
   speciesOther: '',
   avianSubtype: '',
-  lifeStage: 'adult',
+  lifeStage: null,
   chiefComplaint: '',
   city: 'Lahore',
   locationArea: '',
