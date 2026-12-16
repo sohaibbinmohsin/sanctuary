@@ -374,25 +374,44 @@ export function ReportIntakeScreen() {
     const complaintTrimmed = chiefComplaint.trim()
     const cityTrimmed = city.trim() || 'Lahore'
     const isDirectWalkIn = isWalkIn
-    const areaTrimmed = locationArea.trim() || (isDirectWalkIn ? 'Clinic / Shelter' : '')
+    const hasCoords = latitude != null && longitude != null
+    const hasAnyLocation = Boolean(
+      locationArea.trim() ||
+        locationLandmark.trim() ||
+        hasCoords ||
+        locationLinkInput.trim(),
+    )
+    const areaTrimmed =
+      locationArea.trim() ||
+      (hasCoords ? 'Current location' : isDirectWalkIn ? 'Clinic / Shelter' : '')
 
     if (!complaintTrimmed) {
       setError('Please provide a chief complaint or injury description.')
       return
     }
 
-    if (!areaTrimmed) {
-      setError('Please provide a location area.')
+    if (!hasAnyLocation) {
+      setError('Please provide at least one location detail (area, landmark, GPS coordinates, or location link).')
       return
     }
 
-    if (reporterPhone.trim() && !phoneValidation.isValid) {
+    const isReporterRequired = isCnicIntakeSource(intakeSource)
+
+    if (isReporterRequired) {
+      if (!reporterPhone.trim() || !phoneValidation.isValid) {
+        setError(phoneValidation.error || 'Please enter a valid phone number (e.g. 0300 1234567).')
+        return
+      }
+      if (!reporterName.trim()) {
+        setError('Please enter the reporter name.')
+        return
+      }
+      if (!reporterCnic.trim() || !cnicValidation.isValid) {
+        setError(cnicValidation.error || 'Please enter a valid 13-digit CNIC (e.g. 42101-1234567-1).')
+        return
+      }
+    } else if (reporterPhone.trim() && !phoneValidation.isValid) {
       setError(phoneValidation.error || 'Please enter a valid phone number (e.g. 0300 1234567).')
-      return
-    }
-
-    if (isCnicIntakeSource(intakeSource) && reporterCnic.trim() && !cnicValidation.isValid) {
-      setError(cnicValidation.error || 'Please enter a valid 13-digit CNIC (e.g. 42101-1234567-1).')
       return
     }
 
@@ -1158,7 +1177,8 @@ export function ReportIntakeScreen() {
                       ? 'Partner Contact Phone'
                       : 'Phone'
               }
-              hint="optional"
+              hint={isCnicIntakeSource(intakeSource) ? undefined : 'optional'}
+              required={isCnicIntakeSource(intakeSource)}
               type="tel"
               placeholder={
                 intakeSource === 'rescue_1122'
@@ -1234,7 +1254,8 @@ export function ReportIntakeScreen() {
                       ? 'Referring Partner / Shelter'
                       : 'Name'
               }
-              hint="optional"
+              hint={isCnicIntakeSource(intakeSource) ? undefined : 'optional'}
+              required={isCnicIntakeSource(intakeSource)}
               placeholder={
                 intakeSource === 'rescue_1122'
                   ? 'e.g. Tariq / Control Room'
@@ -1267,7 +1288,8 @@ export function ReportIntakeScreen() {
                       ? 'Focal Person / Ref #'
                       : 'CNIC'
               }
-              hint="optional"
+              hint={isCnicIntakeSource(intakeSource) ? undefined : 'optional'}
+              required={isCnicIntakeSource(intakeSource)}
               placeholder={
                 intakeSource === 'rescue_1122'
                   ? 'e.g. LHR-8910'
@@ -1314,6 +1336,7 @@ export function ReportIntakeScreen() {
 
           <AutocompleteField
             label="City"
+            hint="optional"
             placeholder="e.g. Lahore, Karachi, Islamabad"
             value={city}
             onChange={(val) => {
@@ -1321,11 +1344,11 @@ export function ReportIntakeScreen() {
               if (error) setError(null)
             }}
             suggestions={getAllSupportedCities()}
-            required
           />
 
           <AutocompleteField
             label="Area / Neighborhood"
+            hint="optional"
             placeholder={
               city.toLowerCase() === 'lahore'
                 ? 'e.g. Gulberg III, DHA Phase 5, Model Town'
@@ -1346,7 +1369,6 @@ export function ReportIntakeScreen() {
             }}
             suggestions={getAreasForCity(city)}
             filterFn={(q) => filterAreas(city, q)}
-            required={!isWalkIn}
           />
 
           <TextField
