@@ -8,31 +8,32 @@ export type ServiceCitiesPickerProps = {
 }
 
 export function ServiceCitiesPicker({
-  selectedCities,
+  selectedCities = [],
   onChange,
   disabled = false,
 }: ServiceCitiesPickerProps) {
+  const safeSelected = Array.isArray(selectedCities) ? selectedCities : []
   const allCities = getAllSupportedCities()
   const available = allCities.filter(
-    (c) => !selectedCities.some((s) => s.toLowerCase() === c.toLowerCase()),
+    (c) => !safeSelected.some((s) => s.toLowerCase() === c.toLowerCase()),
   )
 
   function handleAdd(city: string) {
     const clean = city.trim()
     if (!clean) return
-    if (selectedCities.some((s) => s.toLowerCase() === clean.toLowerCase())) return
-    onChange([...selectedCities, clean])
+    if (safeSelected.some((s) => s.toLowerCase() === clean.toLowerCase())) return
+    onChange([...safeSelected, clean])
   }
 
   function handleRemove(city: string) {
-    onChange(selectedCities.filter((c) => c !== city))
+    onChange(safeSelected.filter((c) => c !== city))
   }
 
   return (
     <div className="stack stack--tight">
-      {selectedCities.length > 0 ? (
+      {safeSelected.length > 0 ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-          {selectedCities.map((city) => (
+          {safeSelected.map((city) => (
             <span
               key={city}
               className="chip"
