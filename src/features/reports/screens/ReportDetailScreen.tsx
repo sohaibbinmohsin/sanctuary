@@ -15,6 +15,7 @@ import {
   Scales,
   Skull,
   ShareNetwork,
+  LinkBreak,
 } from '@phosphor-icons/react'
 import { useDb } from '@/shared/hooks/useDb'
 import { supabase } from '@/shared/lib/supabase'
@@ -112,6 +113,41 @@ export function ReportDetailScreen() {
       setToast('Tracking link copied to clipboard')
     } else {
       setIsShareModalOpen(true)
+    }
+  }
+
+  async function handleStopSharingLink() {
+    if (!report) return
+    setIsDropdownOpen(false)
+    setShareLoading(true)
+    try {
+      if (typeof supabase?.rpc === 'function') {
+        const { error: rpcError } = await supabase.rpc(
+          'disable_report_public_tracking',
+          { p_report_id: report.id },
+        )
+        if (rpcError) throw new Error(rpcError.message)
+      }
+      if (db) {
+        await db
+          .execute(
+            `UPDATE rescue_reports SET is_public_trackable = 0 WHERE id = ?`,
+            [report.id],
+          )
+          .catch(() => {})
+      }
+      setReport((prev) =>
+        prev ? ({ ...prev, is_public_trackable: 0 } as any) : prev,
+      )
+      setToast('Public tracking link disabled')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not disable public tracking.',
+      )
+    } finally {
+      setShareLoading(false)
     }
   }
 
@@ -371,6 +407,17 @@ export function ReportDetailScreen() {
                       <ShareNetwork size={15} weight="bold" aria-hidden />
                       <span>Share tracking link</span>
                     </button>
+                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                      <button
+                        type="button"
+                        className="dropdown-item danger"
+                        onClick={handleStopSharingLink}
+                        disabled={shareLoading}
+                      >
+                        <LinkBreak size={15} weight="bold" aria-hidden />
+                        <span>Stop sharing link</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="dropdown-item danger"
@@ -445,6 +492,17 @@ export function ReportDetailScreen() {
                       <ShareNetwork size={15} weight="bold" aria-hidden />
                       <span>Share tracking link</span>
                     </button>
+                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                      <button
+                        type="button"
+                        className="dropdown-item danger"
+                        onClick={handleStopSharingLink}
+                        disabled={shareLoading}
+                      >
+                        <LinkBreak size={15} weight="bold" aria-hidden />
+                        <span>Stop sharing link</span>
+                      </button>
+                    )}
                     {!isCruelty && (
                       <button
                         type="button"
@@ -530,6 +588,17 @@ export function ReportDetailScreen() {
                       <ShareNetwork size={15} weight="bold" aria-hidden />
                       <span>Share tracking link</span>
                     </button>
+                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                      <button
+                        type="button"
+                        className="dropdown-item danger"
+                        onClick={handleStopSharingLink}
+                        disabled={shareLoading}
+                      >
+                        <LinkBreak size={15} weight="bold" aria-hidden />
+                        <span>Stop sharing link</span>
+                      </button>
+                    )}
                     {isCruelty && (
                       <button
                         type="button"
@@ -634,6 +703,17 @@ export function ReportDetailScreen() {
                       <ShareNetwork size={15} weight="bold" aria-hidden />
                       <span>Share tracking link</span>
                     </button>
+                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                      <button
+                        type="button"
+                        className="dropdown-item danger"
+                        onClick={handleStopSharingLink}
+                        disabled={shareLoading}
+                      >
+                        <LinkBreak size={15} weight="bold" aria-hidden />
+                        <span>Stop sharing link</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="dropdown-item"
@@ -757,6 +837,17 @@ export function ReportDetailScreen() {
                       <ShareNetwork size={15} weight="bold" aria-hidden />
                       <span>Share tracking link</span>
                     </button>
+                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                      <button
+                        type="button"
+                        className="dropdown-item danger"
+                        onClick={handleStopSharingLink}
+                        disabled={shareLoading}
+                      >
+                        <LinkBreak size={15} weight="bold" aria-hidden />
+                        <span>Stop sharing link</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="dropdown-item"
@@ -815,6 +906,17 @@ export function ReportDetailScreen() {
                       <ShareNetwork size={15} weight="bold" aria-hidden />
                       <span>Share tracking link</span>
                     </button>
+                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                      <button
+                        type="button"
+                        className="dropdown-item danger"
+                        onClick={handleStopSharingLink}
+                        disabled={shareLoading}
+                      >
+                        <LinkBreak size={15} weight="bold" aria-hidden />
+                        <span>Stop sharing link</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="dropdown-item"

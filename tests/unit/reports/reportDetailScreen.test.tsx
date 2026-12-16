@@ -851,6 +851,22 @@ describe('ReportDetailScreen', () => {
         })
       })
       expect(await screen.findByText(/Public tracking link copied to clipboard/i)).toBeInTheDocument()
+
+      // Now Stop sharing link should be available in the dropdown
+      fireEvent.click(await screen.findByRole('button', { name: /More stage actions/i }))
+      const stopBtn = await screen.findByRole('button', { name: /Stop sharing link/i })
+      fireEvent.click(stopBtn)
+
+      await waitFor(() => {
+        expect(rpcMock).toHaveBeenCalledWith('disable_report_public_tracking', {
+          p_report_id: 'rep-priv',
+        })
+      })
+      expect(await screen.findByText(/Public tracking link disabled/i)).toBeInTheDocument()
+
+      // Re-open dropdown: Stop sharing link should no longer be rendered
+      fireEvent.click(await screen.findByRole('button', { name: /More stage actions/i }))
+      expect(screen.queryByRole('button', { name: /Stop sharing link/i })).not.toBeInTheDocument()
     } finally {
       ;(supabase as any).rpc = prevRpc
     }
