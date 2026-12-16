@@ -14,6 +14,7 @@ export type ReportDraftState = {
   lifeStage: 'adult' | 'child' | null
   chiefComplaint: string
   city: string
+  locationMode?: 'auto' | 'manual' | 'unselected'
   locationArea: string
   locationLandmark: string
   latitude: number | null
@@ -38,6 +39,7 @@ export const INITIAL_DRAFT: ReportDraftState = {
   lifeStage: null,
   chiefComplaint: '',
   city: 'Lahore',
+  locationMode: 'unselected',
   locationArea: '',
   locationLandmark: '',
   latitude: null,
@@ -54,7 +56,7 @@ export function useReportDraft() {
   const [draft, setDraft] = useState<ReportDraftState>(() => {
     try {
       const saved = localStorage.getItem(REPORT_DRAFT_KEY)
-      if (saved) return { ...INITIAL_DRAFT, ...JSON.parse(saved) }
+      if (saved) return { ...INITIAL_DRAFT, ...JSON.parse(saved), locationMode: 'unselected' }
     } catch {}
     return INITIAL_DRAFT
   })

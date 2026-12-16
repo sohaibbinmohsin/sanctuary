@@ -56,7 +56,7 @@ export function PublicReportStepLocation({
   const [gpsError, setGpsError] = useState<string | null>(null)
   const [fromExif, setFromExif] = useState(false)
   const [locationMode, setLocationMode] = useState<'auto' | 'manual' | 'unselected'>(() => {
-    if (draft.locationArea.trim() && draft.locationArea !== 'Current location') return 'manual'
+    if (draft.locationMode === 'auto' || draft.locationMode === 'manual') return draft.locationMode
     if (draft.latitude != null && draft.longitude != null && draft.locationArea === 'Current location') return 'auto'
     return 'unselected'
   })
@@ -84,6 +84,7 @@ export function PublicReportStepLocation({
       })
       setLocationMode('auto')
       onUpdate({
+        locationMode: 'auto',
         latitude: pos.latitude,
         longitude: pos.longitude,
         city: geocoded?.cityName || draft.city,
@@ -98,9 +99,10 @@ export function PublicReportStepLocation({
 
   function handleEnterManually() {
     setLocationMode('manual')
-    if (draft.locationArea === 'Current location') {
-      onUpdate({ locationArea: '' })
-    }
+    onUpdate({
+      locationMode: 'manual',
+      ...(draft.locationArea === 'Current location' ? { locationArea: '' } : {}),
+    })
   }
 
   async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
@@ -124,11 +126,13 @@ export function PublicReportStepLocation({
         const meta = await extractPhotoMetadata(files[i]!)
         if (meta && meta.latitude != null && meta.longitude != null) {
           setFromExif(true)
+          setLocationMode('auto')
           const geocoded = reverseGeocodeCoordinates({
             latitude: meta.latitude,
             longitude: meta.longitude,
           })
           onUpdate({
+            locationMode: 'auto',
             latitude: meta.latitude,
             longitude: meta.longitude,
             ...(geocoded?.cityName ? { city: geocoded.cityName } : {}),
