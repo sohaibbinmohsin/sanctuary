@@ -276,7 +276,7 @@ describe('PublicReportTrackScreen', () => {
     fireEvent.click(copyBtn)
 
     expect(writeTextMock).toHaveBeenCalledWith(
-      expect.stringContaining('/report/track/0142')
+      expect.stringContaining('/report/track/SANCTUARY-0142')
     )
     await waitFor(() => {
       expect(screen.getByText(/Copied!/i)).toBeInTheDocument()
@@ -480,6 +480,41 @@ describe('PublicReportTrackScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog', { name: 'Case photo preview' })).not.toBeInTheDocument()
+  })
+
+  it('does not fall back to stale localStorage when live RPC confirms report is deleted', async () => {
+    localStorage.setItem(
+      'sanctuary_public_reports_v1',
+      JSON.stringify({
+        'PUB-R104': {
+          id: 'pub-104',
+          report_number: 'PUB-R104',
+          status: 'logged',
+          species: 'Dog',
+          chief_complaint: 'Stale cached report',
+        },
+      }),
+    )
+
+    const { supabase } = await import('@/shared/lib/supabase')
+    const prevRpc = (supabase as any).rpc
+    ;(supabase as any).rpc = vi.fn().mockResolvedValue({ data: null, error: null })
+
+    try {
+      render(
+        <MemoryRouter initialEntries={['/report/track/PUB-R104']}>
+          <Routes>
+            <Route path="/report/track/:reportNumber" element={<PublicReportTrackScreen />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+
+      expect(await screen.findByText(/Case Not Found/i)).toBeInTheDocument()
+      const remaining = JSON.parse(localStorage.getItem('sanctuary_public_reports_v1') || '{}')
+      expect(remaining['PUB-R104']).toBeUndefined()
+    } finally {
+      ;(supabase as any).rpc = prevRpc
+    }
   })
 })
 

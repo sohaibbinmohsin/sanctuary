@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link, useParams, useNavigate } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
@@ -119,7 +119,6 @@ function getStageTimestamp(
 
 export function PublicReportTrackScreen() {
   const { reportNumber } = useParams<{ reportNumber: string }>()
-  const navigate = useNavigate()
   const db = useDb()
   const { lang, toggleLang, isRtl, t } = useReportLanguage()
   const [report, setReport] = useState<Record<string, any> | null>(null)
@@ -140,15 +139,6 @@ export function PublicReportTrackScreen() {
   }, [lightboxPhotoUrl])
 
   useEffect(() => {
-    if (reportNumber) {
-      const formatted = formatReportNumber(reportNumber)
-      if (formatted && formatted !== reportNumber) {
-        navigate(`/report/track/${formatted}`, { replace: true })
-      }
-    }
-  }, [reportNumber, navigate])
-
-  useEffect(() => {
     let isMounted = true
 
     if (loadedKeyRef.current === reportNumber && report) {
@@ -166,31 +156,42 @@ export function PublicReportTrackScreen() {
       }
       let fetchedReport: Record<string, any> | null = null
       let fetchedPhotos: any[] = []
+      let rpcConfirmedNotFound = false
 
       const searchKey = (reportNumber || '').trim()
-      const digits = searchKey.replace(/\D+/g, '')
-      const sanctuaryKey = digits ? `Sanctuary-R${digits}` : searchKey
-      const upperSanctuaryKey = digits ? `SANCTUARY-R${digits}` : searchKey
-      const altKey = /^sanctuary-/i.test(searchKey)
-        ? (searchKey.startsWith('Sanctuary-')
-            ? 'SANCTUARY-' + searchKey.slice('Sanctuary-'.length)
-            : 'Sanctuary-' + searchKey.slice('sanctuary-'.length))
-        : searchKey
+      const isPureDigits = /^\d+$/.test(searchKey)
+      const pubKey = isPureDigits ? `PUB-R${searchKey}` : searchKey
+      const sanctuaryKey = isPureDigits ? `SANCTUARY-R${searchKey}` : searchKey
 
-      // 1. Try DB first
+      // 1. Try DB first (scoped strictly to exact report_number, or public/demo prefixes for legacy bare digits)
       if (db) {
         try {
-          if (typeof db.getOptional === 'function') {
-            fetchedReport = await db.getOptional(
-              'SELECT * FROM rescue_reports WHERE report_number = ? OR report_number = ? OR report_number = ? OR report_number = ?',
-              [searchKey, altKey, sanctuaryKey, upperSanctuaryKey]
-            )
-          } else if (typeof db.getAll === 'function') {
-            const rows = await db.getAll(
-              'SELECT * FROM rescue_reports WHERE report_number = ? OR report_number = ? OR report_number = ? OR report_number = ?',
-              [searchKey, altKey, sanctuaryKey, upperSanctuaryKey]
-            )
-            fetchedReport = rows?.[0] || null
+          if (isPureDigits) {
+            if (typeof db.getOptional === 'function') {
+              fetchedReport = await db.getOptional(
+                'SELECT * FROM rescue_reports WHERE is_public_trackable = 1 AND (UPPER(report_number) = UPPER(?) OR UPPER(report_number) = UPPER(?) OR UPPER(report_number) = UPPER(?))',
+                [searchKey, pubKey, sanctuaryKey]
+              )
+            } else if (typeof db.getAll === 'function') {
+              const rows = await db.getAll(
+                'SELECT * FROM rescue_reports WHERE is_public_trackable = 1 AND (UPPER(report_number) = UPPER(?) OR UPPER(report_number) = UPPER(?) OR UPPER(report_number) = UPPER(?))',
+                [searchKey, pubKey, sanctuaryKey]
+              )
+              fetchedReport = rows?.[0] || null
+            }
+          } else {
+            if (typeof db.getOptional === 'function') {
+              fetchedReport = await db.getOptional(
+                'SELECT * FROM rescue_reports WHERE is_public_trackable = 1 AND UPPER(report_number) = UPPER(?)',
+                [searchKey]
+              )
+            } else if (typeof db.getAll === 'function') {
+              const rows = await db.getAll(
+                'SELECT * FROM rescue_reports WHERE is_public_trackable = 1 AND UPPER(report_number) = UPPER(?)',
+                [searchKey]
+              )
+              fetchedReport = rows?.[0] || null
+            }
           }
 
           if (fetchedReport?.id && typeof db.getAll === 'function') {
@@ -214,14 +215,14 @@ export function PublicReportTrackScreen() {
             }
           }
         } catch {
-          // Fall back to local storage
+          // Fall back to remote RPC / local storage
         }
       }
 
       // 2. Query remote public tracker RPC when not found in local DB
       if (!fetchedReport && typeof supabase?.rpc === 'function') {
         try {
-          const { data } = await supabase.rpc('get_public_report_by_number', {
+          const { data, error } = await supabase.rpc('get_public_report_by_number', {
             p_report_number: reportNumber,
           })
           if (data && typeof data === 'object') {
@@ -229,46 +230,65 @@ export function PublicReportTrackScreen() {
             if (Array.isArray(fetchedReport.photos) && fetchedReport.photos.length > 0) {
               fetchedPhotos = fetchedReport.photos
             }
+          } else if (!error && data == null) {
+            rpcConfirmedNotFound = true
+            try {
+              const raw = localStorage.getItem('sanctuary_public_reports_v1')
+              if (raw) {
+                const parsed = JSON.parse(raw)
+                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                  let changed = false
+                  for (const key of Object.keys(parsed)) {
+                    if (
+                      key.toUpperCase() === searchKey.toUpperCase() ||
+                      (isPureDigits &&
+                        (key.toUpperCase() === pubKey.toUpperCase() ||
+                          key.toUpperCase() === sanctuaryKey.toUpperCase()))
+                    ) {
+                      delete parsed[key]
+                      changed = true
+                    }
+                  }
+                  if (changed) {
+                    localStorage.setItem('sanctuary_public_reports_v1', JSON.stringify(parsed))
+                  }
+                }
+              }
+            } catch {
+              // Ignore localStorage cleanup errors
+            }
           }
         } catch {
-          // Fall back to localStorage
+          // Fall back to localStorage when offline
         }
       }
 
-      // 3. Fall back to localStorage if not found in DB or remote RPC
-      if (!fetchedReport) {
+      // 3. Fall back to localStorage only when RPC did not confirm deletion/not-found
+      if (!fetchedReport && !rpcConfirmedNotFound) {
         try {
           const raw = localStorage.getItem('sanctuary_public_reports_v1')
           if (raw) {
             const parsed = JSON.parse(raw)
+            const matchesKey = (candidate: unknown) => {
+              const val = String(candidate || '').trim().toUpperCase()
+              if (!val) return false
+              if (val === searchKey.toUpperCase()) return true
+              if (isPureDigits && (val === pubKey.toUpperCase() || val === sanctuaryKey.toUpperCase())) {
+                return true
+              }
+              return false
+            }
             if (Array.isArray(parsed)) {
               fetchedReport =
                 parsed.find(
                   (item: any) =>
-                    item &&
-                    (item.report_number === searchKey ||
-                      item.report_number === altKey ||
-                      item.report_number === sanctuaryKey ||
-                      item.report_number === upperSanctuaryKey ||
-                      item.reportNumber === searchKey ||
-                      item.reportNumber === altKey ||
-                      (digits && String(item.report_number || '').replace(/\D+/g, '') === digits))
+                    item && (matchesKey(item.report_number) || matchesKey(item.reportNumber))
                 ) || null
             } else if (parsed && typeof parsed === 'object') {
-              fetchedReport =
-                parsed[searchKey] ||
-                parsed[altKey] ||
-                parsed[sanctuaryKey] ||
-                parsed[upperSanctuaryKey] ||
-                null
-              if (!fetchedReport && digits) {
-                fetchedReport =
-                  Object.values(parsed).find(
-                    (item: any) =>
-                      item &&
-                      String(item.report_number || item.reportNumber || '').replace(/\D+/g, '') === digits
-                  ) || null
-              }
+              const directMatch = Object.entries(parsed).find(([k, v]: [string, any]) =>
+                matchesKey(k) || matchesKey(v?.report_number) || matchesKey(v?.reportNumber)
+              )
+              fetchedReport = (directMatch?.[1] as Record<string, any>) || null
             }
           }
         } catch {
@@ -276,13 +296,14 @@ export function PublicReportTrackScreen() {
         }
       }
 
+      const demoDigits = isPureDigits ? searchKey : ''
       // 3. Demo fallback for Sanctuary-R101 / Sanctuary-R000
       if (
         !fetchedReport &&
         (searchKey.toLowerCase() === 'sanctuary-r101' ||
           searchKey.toLowerCase() === 'sanctuary-r000' ||
-          digits === '101' ||
-          digits === '000')
+          demoDigits === '101' ||
+          demoDigits === '000')
       ) {
         fetchedReport = {
           id: 'demo-r101',
@@ -305,7 +326,7 @@ export function PublicReportTrackScreen() {
 
       if (
         !fetchedReport &&
-        (searchKey.toLowerCase() === 'sanctuary-r102' || digits === '102')
+        (searchKey.toLowerCase() === 'sanctuary-r102' || demoDigits === '102')
       ) {
         fetchedReport = {
           id: 'demo-r102',
@@ -356,7 +377,7 @@ export function PublicReportTrackScreen() {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         const canonicalUrl =
           typeof window !== 'undefined' && window.location.origin && window.location.origin !== 'null'
-            ? `${window.location.origin}/report/track/${caseNumber || reportNumber}`
+            ? `${window.location.origin}/report/track/${report?.report_number || reportNumber}`
             : window.location.href
         await navigator.clipboard.writeText(canonicalUrl)
         setCopied(true)
