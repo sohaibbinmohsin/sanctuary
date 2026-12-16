@@ -345,6 +345,10 @@ export function ReportDetailScreen() {
     statusBadgeClass = 'status-badge-clean declined'
   }
 
+  const isPublicReport =
+    Boolean((report as RescueReport & { is_public_broadcast?: number | boolean }).is_public_broadcast) ||
+    report.intake_source === 'public_form'
+
   return (
     <div className="reports-screen">
       <div className="reports-detail-wrap">
@@ -411,7 +415,7 @@ export function ReportDetailScreen() {
                           : 'Share tracking link'}
                       </span>
                     </button>
-                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                    {!isPublicReport && Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
                       <button
                         type="button"
                         className="dropdown-item danger"
@@ -500,7 +504,7 @@ export function ReportDetailScreen() {
                           : 'Share tracking link'}
                       </span>
                     </button>
-                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                    {!isPublicReport && Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
                       <button
                         type="button"
                         className="dropdown-item danger"
@@ -600,7 +604,7 @@ export function ReportDetailScreen() {
                           : 'Share tracking link'}
                       </span>
                     </button>
-                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                    {!isPublicReport && Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
                       <button
                         type="button"
                         className="dropdown-item danger"
@@ -719,7 +723,7 @@ export function ReportDetailScreen() {
                           : 'Share tracking link'}
                       </span>
                     </button>
-                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                    {!isPublicReport && Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
                       <button
                         type="button"
                         className="dropdown-item danger"
@@ -857,7 +861,7 @@ export function ReportDetailScreen() {
                           : 'Share tracking link'}
                       </span>
                     </button>
-                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                    {!isPublicReport && Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
                       <button
                         type="button"
                         className="dropdown-item danger"
@@ -930,7 +934,7 @@ export function ReportDetailScreen() {
                           : 'Share tracking link'}
                       </span>
                     </button>
-                    {Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
+                    {!isPublicReport && Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
                       <button
                         type="button"
                         className="dropdown-item danger"
