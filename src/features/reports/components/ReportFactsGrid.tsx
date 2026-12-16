@@ -242,7 +242,7 @@ export function ReportFactsGrid({ report }: ReportFactsGridProps) {
             <span className="fact-label">
               {report.category === 'cruelty' ? 'Incident / Complaint' : 'Chief Complaint'}
             </span>
-            <span className="fact-value font-medium">{report.chief_complaint}</span>
+            <span className="fact-value font-medium" dir="auto">{report.chief_complaint}</span>
           </div>
         </div>
       </div>
@@ -258,6 +258,7 @@ export function ReportFactsGrid({ report }: ReportFactsGridProps) {
           </div>
           <div className="facts-kv-list" style={{ padding: '0.5rem 0 0.25rem 0' }}>
             <p
+              dir="auto"
               style={{
                 margin: 0,
                 fontSize: '0.9375rem',
@@ -285,6 +286,7 @@ export function ReportFactsGrid({ report }: ReportFactsGridProps) {
           </div>
           <div className="facts-kv-list" style={{ padding: '0.5rem 0 0.25rem 0' }}>
             <p
+              dir="auto"
               style={{
                 margin: 0,
                 fontSize: '0.9375rem',
@@ -311,7 +313,7 @@ export function ReportFactsGrid({ report }: ReportFactsGridProps) {
           <div className="fact-row">
             <span className="fact-label">Area / Location</span>
             {report.location_area ? (
-              <span className="fact-value font-medium">
+              <span className="fact-value font-medium" dir="auto">
                 {report.location_area}
                 {report.city ? `, ${report.city}` : ''}
               </span>
@@ -322,7 +324,7 @@ export function ReportFactsGrid({ report }: ReportFactsGridProps) {
           <div className="fact-row">
             <span className="fact-label">Landmark</span>
             {report.location_landmark ? (
-              <span className="fact-value landmark-highlight">{report.location_landmark}</span>
+              <span className="fact-value landmark-highlight" dir="auto">{report.location_landmark}</span>
             ) : (
               <span className="fact-value font-muted">No landmark provided</span>
             )}
@@ -427,7 +429,7 @@ export function ReportFactsGrid({ report }: ReportFactsGridProps) {
           <div className="fact-row">
             <span className="fact-label">Name</span>
             {report.reporter_name ? (
-              <span className="fact-value font-medium">{report.reporter_name}</span>
+              <span className="fact-value font-medium" dir="auto">{report.reporter_name}</span>
             ) : (
               <span className="fact-value font-muted">No name provided</span>
             )}
