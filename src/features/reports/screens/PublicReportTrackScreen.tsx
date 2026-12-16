@@ -15,9 +15,11 @@ import {
   CaretDown,
   Sparkle,
   ArrowSquareOut,
+  X,
 } from '@phosphor-icons/react'
 import { useDb } from '@/shared/hooks/useDb'
 import { getLocalPhoto } from '@/features/photos/domain/photos'
+import { publicPhotoUrl } from '@/shared/lib/r2/upload'
 import { maskPhoneNumber, maskCnic } from '@/features/reports/domain/privacyMask'
 import { useReportTrackSeo } from '@/features/reports/domain/reportSeo'
 import {
@@ -122,7 +124,17 @@ export function PublicReportTrackScreen() {
   const [photos, setPhotos] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [copied, setCopied] = useState(false)
+  const [lightboxPhotoUrl, setLightboxPhotoUrl] = useState<string | null>(null)
   const loadedKeyRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!lightboxPhotoUrl) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxPhotoUrl(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [lightboxPhotoUrl])
 
   useEffect(() => {
     if (reportNumber) {
@@ -756,15 +768,28 @@ export function PublicReportTrackScreen() {
                               ? photo
                               : photo?.url ||
                                 photo?.data_url ||
-                                (photo?.r2_key ? `/api/photos/${photo.r2_key}` : '')
+                                (photo?.r2_key ? publicPhotoUrl(photo.r2_key) || '' : '')
                           if (!src) return null
                           return (
-                            <img
+                            <button
                               key={photo.id || idx}
-                              src={src}
-                              alt={`Case photo ${idx + 1}`}
-                              className="public-track__photo-img"
-                            />
+                              type="button"
+                              aria-label={`View case photo ${idx + 1}`}
+                              onClick={() => setLightboxPhotoUrl(src)}
+                              style={{
+                                padding: 0,
+                                border: 'none',
+                                background: 'transparent',
+                                cursor: 'pointer',
+                                display: 'inline-block',
+                              }}
+                            >
+                              <img
+                                src={src}
+                                alt={`Case photo ${idx + 1}`}
+                                className="public-track__photo-img"
+                              />
+                            </button>
                           )
                         })}
                       </div>
@@ -843,6 +868,30 @@ export function PublicReportTrackScreen() {
         </div>
       </main>
       <SanctuaryFooter />
+      {lightboxPhotoUrl ? (
+        <div
+          className="proof-viewer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Case photo preview"
+          onClick={() => setLightboxPhotoUrl(null)}
+        >
+          <button
+            type="button"
+            className="proof-viewer__close"
+            aria-label="Close"
+            onClick={() => setLightboxPhotoUrl(null)}
+          >
+            <X size={22} weight="bold" aria-hidden />
+          </button>
+          <img
+            src={lightboxPhotoUrl}
+            alt="Case photo preview"
+            className="proof-viewer__img"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      ) : null}
     </div>
   )
 }

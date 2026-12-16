@@ -388,5 +388,54 @@ describe('PublicReportTrackScreen', () => {
     expect(footer).toBeInTheDocument()
     expect(footer).toHaveAttribute('dir', 'ltr')
   })
+
+  it('uses publicPhotoUrl for r2_key photos instead of /api/photos/ and opens photo viewer on click', async () => {
+    localStorage.setItem(
+      'sanctuary_public_reports_v1',
+      JSON.stringify([
+        {
+          id: 'pub-photo-1',
+          report_number: 'SANCTUARY-0999',
+          status: 'logged',
+          species: 'dog',
+          animal_count: 1,
+          life_stage: 'adult',
+          chief_complaint: 'Leg injury',
+          city: 'Lahore',
+          location_area: 'Model Town',
+          photos: [
+            {
+              id: 'rp-1',
+              r2_key: 'https://cdn.example.com/org-1/reports/pub-photo-1/rp-1.jpg',
+            },
+          ],
+          created_at: '2026-12-16T05:00:00Z',
+        },
+      ]),
+    )
+
+    render(
+      <MemoryRouter initialEntries={['/report/track/SANCTUARY-0999']}>
+        <Routes>
+          <Route path="/report/track/:reportNumber" element={<PublicReportTrackScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const thumbBtn = await screen.findByRole('button', { name: 'View case photo 1' })
+    const img = thumbBtn.querySelector('img')
+    expect(img).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/org-1/reports/pub-photo-1/rp-1.jpg',
+    )
+    expect(img?.getAttribute('src')).not.toContain('/api/photos/')
+
+    fireEvent.click(thumbBtn)
+    const dialog = await screen.findByRole('dialog', { name: 'Case photo preview' })
+    expect(dialog).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog', { name: 'Case photo preview' })).not.toBeInTheDocument()
+  })
 })
 
