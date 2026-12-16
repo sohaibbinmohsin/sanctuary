@@ -225,7 +225,7 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
             const photoId = crypto.randomUUID()
             const key = `public/reports/${draftUploadId}/${photoId}.jpg`
             const { uploadUrl, publicUrl } = await requestPublicReportUpload(key)
-            if (!uploadUrl.includes('mock=upload')) {
+            if (uploadUrl && !uploadUrl.includes('mock=upload')) {
               const put = await fetch(uploadUrl, {
                 method: 'PUT',
                 body: compressed,

@@ -110,13 +110,13 @@ Deno.serve(async (req) => {
         ? 'Animal cruelty report with visual evidence'
         : 'Sick or injured animal report with visual evidence')
 
-    const { data: seqData } = await admin.rpc('nextval', {
-      seq_name: 'public.public_report_number_seq',
-    }).catch(() => ({ data: null }))
+    const { data: seqReportNumber } = await admin
+      .rpc('next_public_report_number')
+      .catch(() => ({ data: null }))
 
     const reportNumber =
-      typeof seqData === 'number' || typeof seqData === 'string'
-        ? `PUB-R${seqData}`
+      typeof seqReportNumber === 'string' && seqReportNumber.trim()
+        ? seqReportNumber.trim()
         : `PUB-R${Math.floor(1000 + Math.random() * 9000)}`
 
     const now = new Date().toISOString()

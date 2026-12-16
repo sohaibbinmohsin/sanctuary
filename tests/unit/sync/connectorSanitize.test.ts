@@ -68,4 +68,30 @@ describe('sanitizeForPostgres', () => {
     const output = sanitizeForPostgres('org_members', input)
     expect(output).toEqual(input)
   })
+
+  it('converts organizations.service_cities JSON string to string[] and rescue_reports broadcast/trackable ints to booleans', () => {
+    expect(
+      sanitizeForPostgres('organizations', {
+        id: 'org-1',
+        service_cities: '["Lahore","Karachi"]',
+      }),
+    ).toEqual({
+      id: 'org-1',
+      service_cities: ['Lahore', 'Karachi'],
+    })
+
+    expect(
+      sanitizeForPostgres('rescue_reports', {
+        id: 'rep-1',
+        archived: 0,
+        is_public_broadcast: 1,
+        is_public_trackable: 1,
+      }),
+    ).toEqual({
+      id: 'rep-1',
+      archived: false,
+      is_public_broadcast: true,
+      is_public_trackable: true,
+    })
+  })
 })

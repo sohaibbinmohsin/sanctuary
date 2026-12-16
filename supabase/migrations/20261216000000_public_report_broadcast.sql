@@ -66,10 +66,8 @@ as $$
     select 1
     from public.organizations o
     where o.id = p_org_id
-      and (
-        o.enabled_modules is null
-        or o.enabled_modules like '%"reports"%'
-      )
+      and o.enabled_modules is not null
+      and o.enabled_modules like '%"reports"%'
       and exists (
         select 1
         from unnest(o.service_cities) as sc
@@ -143,8 +141,17 @@ create policy report_photos_open_broadcast_select on public.report_photos for se
     )
   );
 
--- 5. Sequence for globally unique public broadcast report numbers
+-- 5. Sequence & generator RPC for globally unique public broadcast report numbers
 create sequence if not exists public.public_report_number_seq start with 101 increment by 1;
+
+create or replace function public.next_public_report_number()
+returns text
+language sql
+security definer
+set search_path = public
+as $$
+  select 'PUB-R' || nextval('public.public_report_number_seq')::text;
+$$;
 
 -- 6. Server-authoritative RPCs for open broadcast listing, atomic claim, decline, and tracking
 create or replace function public.list_open_public_reports(p_org_id uuid)
@@ -185,7 +192,8 @@ begin
   if not exists (
     select 1 from public.organizations o
     where o.id = p_org_id
-      and (o.enabled_modules is null or o.enabled_modules like '%"reports"%')
+      and o.enabled_modules is not null
+      and o.enabled_modules like '%"reports"%'
   ) then
     return;
   end if;
@@ -256,7 +264,8 @@ begin
   if not exists (
     select 1 from public.organizations o
     where o.id = p_org_id
-      and (o.enabled_modules is null or o.enabled_modules like '%"reports"%')
+      and o.enabled_modules is not null
+      and o.enabled_modules like '%"reports"%'
   ) then
     raise exception 'Reports module is not enabled for this organization';
   end if;
@@ -270,6 +279,7 @@ begin
     and is_public_broadcast = true
     and org_id is null
     and archived = 0
+    and public.org_accepts_public_city(p_org_id, city)
   returning * into v_report;
 
   if not found then
@@ -347,12 +357,12 @@ security definer
 set search_path = public
 as $$
 declare
-  v_clean text := upper(regexp_replace(trim(coalesce(p_report_number, '')), '^(SANCTUARY-|PARC-|PUB-)?R?', ''));
+  v_digits text := regexp_replace(coalesce(p_report_number, ''), '\D+', '', 'g');
   v_report public.rescue_reports%rowtype;
   v_org record;
   v_photos jsonb;
 begin
-  if v_clean = '' then
+  if v_digits = '' and trim(coalesce(p_report_number, '')) = '' then
     return null;
   end if;
 
@@ -363,9 +373,9 @@ begin
     and r.archived = 0
     and (
       upper(r.report_number) = upper(trim(p_report_number))
-      or upper(regexp_replace(r.report_number, '^(SANCTUARY-|PARC-|PUB-)?R?', '')) = v_clean
+      or (v_digits <> '' and regexp_replace(r.report_number, '\D+', '', 'g') = v_digits)
     )
-  order by r.created_at desc
+  order by (upper(r.report_number) = upper(trim(p_report_number))) desc, r.created_at desc
   limit 1;
 
   if not found then
@@ -422,6 +432,7 @@ begin
 end;
 $$;
 
+grant execute on function public.next_public_report_number() to service_role;
 grant execute on function public.list_open_public_reports(uuid) to authenticated;
 grant execute on function public.accept_public_report(uuid, uuid) to authenticated;
 grant execute on function public.decline_public_report(uuid, uuid) to authenticated;

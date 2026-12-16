@@ -6,6 +6,7 @@ import {
 } from '@powersync/web'
 import type { PostgrestSingleResponse, Session } from '@supabase/supabase-js'
 import { supabase } from '@/shared/lib/supabase'
+import { parseServiceCities } from '@/shared/domain/serviceCities'
 
 const FATAL_RESPONSE_CODES = [
   /^22...$/,
@@ -23,7 +24,7 @@ const TABLE_BOOLEAN_COLUMNS: Record<string, readonly string[]> = {
   photos: ['local_only', 'verified'],
   ledger_attachments: ['local_only'],
   report_photos: ['local_only'],
-  rescue_reports: ['archived'],
+  rescue_reports: ['archived', 'is_public_broadcast', 'is_public_trackable'],
 }
 
 export function sanitizeForPostgres(
@@ -31,17 +32,22 @@ export function sanitizeForPostgres(
   data: Record<string, unknown>,
 ): Record<string, unknown> {
   const booleanCols = TABLE_BOOLEAN_COLUMNS[table]
-  if (!booleanCols) return data
+  if (!booleanCols && table !== 'organizations') return data
 
   const cleaned = { ...data }
-  for (const col of booleanCols) {
-    if (col in cleaned && cleaned[col] !== null && cleaned[col] !== undefined) {
-      cleaned[col] =
-        cleaned[col] === 1 ||
-        cleaned[col] === true ||
-        cleaned[col] === '1' ||
-        cleaned[col] === 't'
+  if (booleanCols) {
+    for (const col of booleanCols) {
+      if (col in cleaned && cleaned[col] !== null && cleaned[col] !== undefined) {
+        cleaned[col] =
+          cleaned[col] === 1 ||
+          cleaned[col] === true ||
+          cleaned[col] === '1' ||
+          cleaned[col] === 't'
+      }
     }
+  }
+  if (table === 'organizations' && 'service_cities' in cleaned) {
+    cleaned.service_cities = parseServiceCities(cleaned.service_cities)
   }
   return cleaned
 }
