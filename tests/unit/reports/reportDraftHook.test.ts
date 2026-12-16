@@ -10,7 +10,7 @@ describe('useReportDraft', () => {
   it('initializes with default empty draft', () => {
     const { result } = renderHook(() => useReportDraft())
     expect(result.current.draft.category).toBe('sick_injured')
-    expect(result.current.draft.speciesPreset).toBe('Dog')
+    expect(result.current.draft.speciesPreset).toBe('')
   })
 
   it('saves updates to localStorage', () => {

@@ -125,9 +125,10 @@ export function ReportFactsGrid({ report }: ReportFactsGridProps) {
     void loadPhotos()
   }, [loadPhotos])
 
-  const speciesFormatted = report.species
-    ? report.species.charAt(0).toUpperCase() + report.species.slice(1).toLowerCase()
-    : 'Unknown'
+  const speciesFormatted =
+    report.species && report.species.toLowerCase() !== 'unspecified'
+      ? report.species.charAt(0).toUpperCase() + report.species.slice(1).toLowerCase()
+      : 'Not specified'
 
   const formattedPhone = report.reporter_phone ? formatPhoneNumber(report.reporter_phone) : null
   const telHref = report.reporter_phone ? `tel:${report.reporter_phone}` : '#'

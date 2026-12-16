@@ -146,13 +146,15 @@ export function PublicReportStepContact({
             {draft.category === 'cruelty' ? t.categoryCruelty : t.categorySickInjured}
           </strong>
         </div>
-        <div className="public-report__summary-row">
-          <span>{t.summaryAnimals}</span>
-          <strong>
-            {draft.speciesPreset === 'Other' ? draft.speciesOther : draft.speciesPreset}
-            {draft.avianSubtype ? ` (${draft.avianSubtype})` : ''} · {draft.animalCount}
-          </strong>
-        </div>
+        {draft.speciesPreset ? (
+          <div className="public-report__summary-row">
+            <span>{t.summaryAnimals}</span>
+            <strong>
+              {draft.speciesPreset === 'Other' ? draft.speciesOther : draft.speciesPreset}
+              {draft.avianSubtype ? ` (${draft.avianSubtype})` : ''} · {draft.animalCount}
+            </strong>
+          </div>
+        ) : null}
         <div className="public-report__summary-row">
           <span>{t.injuryDescriptionLabel}</span>
           <strong>{draft.chiefComplaint}</strong>

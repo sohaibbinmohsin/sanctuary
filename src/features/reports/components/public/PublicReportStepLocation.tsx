@@ -10,7 +10,7 @@ import {
   NavigationArrow,
   PencilSimpleLine,
 } from '@phosphor-icons/react'
-import { PAKISTAN_CITIES, getAreasForCity } from '@/features/reports/domain/pakistanLocations'
+import { PAKISTAN_CITIES, getAreasForCity, reverseGeocodeCoordinates } from '@/features/reports/domain/pakistanLocations'
 import { requestCurrentPosition } from '@/features/reports/domain/coordinates'
 import { extractPhotoMetadata } from '@/features/reports/domain/exif'
 import { classifyReportPhoto } from '@/features/reports/domain/visionClassifier'
@@ -77,11 +77,16 @@ export function PublicReportStepLocation({
     setFromExif(false)
     try {
       const pos = await requestCurrentPosition()
+      const geocoded = reverseGeocodeCoordinates({
+        latitude: pos.latitude,
+        longitude: pos.longitude,
+      })
       setLocationMode('auto')
       onUpdate({
         latitude: pos.latitude,
         longitude: pos.longitude,
-        locationArea: draft.locationArea.trim() || 'Current location',
+        city: geocoded?.cityName || draft.city,
+        locationArea: geocoded?.areaName || draft.locationArea.trim() || 'Current location',
       })
     } catch (err) {
       setGpsError(err instanceof Error ? err.message : 'Could not detect current location.')
@@ -118,9 +123,17 @@ export function PublicReportStepLocation({
         const meta = await extractPhotoMetadata(files[i]!)
         if (meta && meta.latitude != null && meta.longitude != null) {
           setFromExif(true)
+          const geocoded = reverseGeocodeCoordinates({
+            latitude: meta.latitude,
+            longitude: meta.longitude,
+          })
           onUpdate({
             latitude: meta.latitude,
             longitude: meta.longitude,
+            ...(geocoded?.cityName ? { city: geocoded.cityName } : {}),
+            ...(geocoded?.areaName && !draft.locationArea.trim()
+              ? { locationArea: geocoded.areaName }
+              : {}),
           })
           break
         }
