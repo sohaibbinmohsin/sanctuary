@@ -25,7 +25,7 @@ export type CurrentMember = {
   setupCompleted: boolean
   currency: CurrencyCode
   enabledModules: Set<AppModuleId>
-  serviceCities: string[]
+  serviceCities?: string[]
   hasModule: (module: AppModuleId) => boolean
 }
 

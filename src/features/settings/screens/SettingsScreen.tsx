@@ -630,9 +630,11 @@ export function SettingsScreen() {
             <SettingsCardHead
               title="Service cities"
               description="Cities where your organization accepts rescue reports. The first city is used as your default when logging reports."
+              editing={true}
+              onToggle={() => {}}
             />
             <ServiceCitiesPicker
-              selectedCities={member.serviceCities}
+              selectedCities={member.serviceCities ?? []}
               onChange={(cities) => {
                 if (!db || !member) return
                 void updateOrgServiceCities(db, member.orgId, cities)

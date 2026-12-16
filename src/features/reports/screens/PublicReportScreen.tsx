@@ -194,7 +194,7 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
 
     try {
       let reportNumber = stableReportNumberRef.current
-      let savedReportId = crypto.randomUUID()
+      let savedReportId: string = crypto.randomUUID()
 
       const fallbackComplaint =
         draft.category === 'cruelty'
