@@ -1929,10 +1929,15 @@ a.primary {
 
 .settings-identity {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--space-4);
   min-width: 0;
+}
+
+.settings-identity__cities {
+  margin: 0.2rem 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
 }
 
 .settings-identity__mark {
