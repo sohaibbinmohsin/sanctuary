@@ -8,7 +8,19 @@
     {
       "source": "/workbox-(.*)\\.js",
       "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+    },
+    {
+      "source": "/report",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
+      "source": "/report/(.*)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     }
   ],
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/report", "destination": "/api/seo-meta?route=report" },
+    { "source": "/report/track/(.*)", "destination": "/api/seo-meta?route=track&case=$1" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
 }

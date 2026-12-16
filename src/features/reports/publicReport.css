@@ -1000,7 +1000,8 @@ input#report-area::-webkit-calendar-picker-indicator {
 }
 
 .public-track__notice--active {
-  background: var(--color-forest-soft);
+  background: var(--color-amber-soft);
+  border-color: color-mix(in srgb, var(--color-amber) 28%, var(--color-border));
 }
 
 .public-track__notice--resolved {
@@ -1018,6 +1019,7 @@ input#report-area::-webkit-calendar-picker-indicator {
   flex-shrink: 0;
 }
 
+.public-track__notice--active .public-track__notice-header-icon,
 .public-track__notice--queued .public-track__notice-header-icon {
   color: var(--color-amber);
 }

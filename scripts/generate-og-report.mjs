@@ -350,23 +350,14 @@ body {
 
   <div class="main-grid">
     <div>
-      <div class="emergency-badge">
-        ${sirenIconSvg}
-        <span>Emergency Rescue Network</span>
-      </div>
       <h1 class="hero-title">Report an Animal in Distress.</h1>
       <p class="hero-subhead">Instant dispatch routing to field rescuers, clinics, and shelter teams across Pakistan.</p>
-      <div class="step-chips">
-        <span class="step-chip">1. Animal &amp; Injury</span>
-        <span class="step-chip">2. Location &amp; GPS</span>
-        <span class="step-chip">3. Instant Live Tracking</span>
-      </div>
     </div>
 
     <div class="preview-wrap">
       <div class="preview-card">
         <div class="preview-head">
-          <span class="preview-case">Case #REC-0842</span>
+          <span class="preview-case">Case #101</span>
           <span class="preview-status">Dispatched</span>
         </div>
 
@@ -395,8 +386,8 @@ body {
 
         <div class="facts-grid">
           <div class="fact-item">
-            <span class="fact-label">Animal</span>
-            <span class="fact-value">Dog · 1 in distress</span>
+            <span class="fact-label">Category</span>
+            <span class="fact-value">Injured / Sick Animal</span>
           </div>
           <div class="fact-item">
             <span class="fact-label">Location</span>
@@ -404,7 +395,7 @@ body {
           </div>
           <div class="fact-item">
             <span class="fact-label">Responder</span>
-            <span class="fact-value">Field Unit 2 en route</span>
+            <span class="fact-value">Assigned Rescue Unit</span>
           </div>
         </div>
       </div>
@@ -414,40 +405,50 @@ body {
 </body>
 </html>`
 
+const trackHtml = html
+  .replace('Report an Animal in Distress.', 'Live Rescue Case Tracking.')
+  .replace(
+    'Instant dispatch routing to field rescuers, clinics, and shelter teams across Pakistan.',
+    'Follow dispatch progress, responder assignment, and rescue updates in real time.',
+  )
+
 const tempHtmlPath = join(root, 'scripts/.temp-og-report.html')
 const tempPngPath = join(root, 'scripts/.temp-og-report.png')
 const targetJpgPath = join(root, 'public/og-report.jpg')
 
-writeFileSync(tempHtmlPath, html, 'utf8')
+const tempTrackHtmlPath = join(root, 'scripts/.temp-og-track.html')
+const tempTrackPngPath = join(root, 'scripts/.temp-og-track.png')
+const targetTrackJpgPath = join(root, 'public/og-track.jpg')
 
 const chromeBin =
   process.platform === 'darwin'
     ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
     : '/usr/bin/google-chrome'
 
-console.log('Generating OG report image via Chrome screenshot...')
-execSync(
-  `"${chromeBin}" --headless=new --no-sandbox --disable-gpu --force-device-scale-factor=1 --hide-scrollbars --screenshot="${tempPngPath}" --window-size=1200,630 "file://${tempHtmlPath}"`,
-  { stdio: 'inherit' }
-)
-
-console.log('Converting to JPEG...')
-if (process.platform === 'darwin') {
+function renderOgImage(htmlContent, htmlPath, pngPath, jpgPath) {
+  writeFileSync(htmlPath, htmlContent, 'utf8')
   execSync(
-    `sips -s format jpeg -s formatOptions 92 "${tempPngPath}" --out "${targetJpgPath}"`,
-    { stdio: 'inherit' }
+    `"${chromeBin}" --headless=new --no-sandbox --disable-gpu --force-device-scale-factor=1 --hide-scrollbars --screenshot="${pngPath}" --window-size=1200,630 "file://${htmlPath}"`,
+    { stdio: 'inherit' },
   )
-} else {
-  execSync(
-    `convert "${tempPngPath}" -quality 92 "${targetJpgPath}"`,
-    { stdio: 'inherit' }
-  )
+  if (process.platform === 'darwin') {
+    execSync(
+      `sips -s format jpeg -s formatOptions 92 "${pngPath}" --out "${jpgPath}"`,
+      { stdio: 'inherit' },
+    )
+  } else {
+    execSync(
+      `python3 -c "from PIL import Image; Image.open('${pngPath}').convert('RGB').save('${jpgPath}', quality=92)"`,
+      { stdio: 'inherit' },
+    )
+  }
+  try {
+    unlinkSync(htmlPath)
+    unlinkSync(pngPath)
+  } catch {}
 }
 
-// Cleanup
-try {
-  unlinkSync(tempHtmlPath)
-  unlinkSync(tempPngPath)
-} catch {}
-
-console.log(`Successfully updated ${targetJpgPath}!`)
+console.log('Generating OG report & tracking images...')
+renderOgImage(html, tempHtmlPath, tempPngPath, targetJpgPath)
+renderOgImage(trackHtml, tempTrackHtmlPath, tempTrackPngPath, targetTrackJpgPath)
+console.log(`Successfully updated ${targetJpgPath} and ${targetTrackJpgPath}!`)
