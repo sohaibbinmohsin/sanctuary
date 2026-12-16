@@ -507,9 +507,15 @@ export function PublicReportTrackScreen() {
       noticeBody = t.noticeResolvedBody
       noticeSubtext = isCruelty ? t.noticeSubtextCruelty : t.noticeSubtextEmergency
     } else if (notice.type === 'active') {
-      noticeHeadline = t.noticeActiveTitle
-      noticeBody = isCruelty ? t.noticeActiveCrueltyBody : t.noticeActiveBody
-      noticeSubtext = isCruelty ? t.noticeSubtextCruelty : t.noticeSubtextEmergency
+      if (normalizedStatus === 'dispatched' && String(report.transport_type || '').toLowerCase() === 'reporter') {
+        noticeHeadline = 'رپورٹر ٹرانسپورٹ کا انتظام کر رہا ہے'
+        noticeBody = 'آپ جانور کو ریسکیو سینٹر لانے کے لیے ٹرانسپورٹ کا انتظام کر رہے ہیں۔ مدد کے لیے آگے بڑھنے کا شکریہ۔'
+        noticeSubtext = 'براہِ کرم اپنا فون آن رکھیں اور روانہ ہونے پر ریسکیو ٹیم کو آگاہ کریں۔'
+      } else {
+        noticeHeadline = t.noticeActiveTitle
+        noticeBody = isCruelty ? t.noticeActiveCrueltyBody : t.noticeActiveBody
+        noticeSubtext = isCruelty ? t.noticeSubtextCruelty : t.noticeSubtextEmergency
+      }
     } else if (notice.type === 'queued') {
       noticeHeadline = t.noticeQueuedTitle
       noticeBody = isCruelty ? t.noticeQueuedCrueltyBody : t.noticeQueuedBody
@@ -739,7 +745,7 @@ export function PublicReportTrackScreen() {
                               aria-label={`${partner.name} website`}
                               title="Website"
                             >
-                              <Globe size={20} weight="fill" aria-hidden />
+                              <Globe size={20} weight="bold" aria-hidden />
                             </a>
                           ) : null}
                         </div>
