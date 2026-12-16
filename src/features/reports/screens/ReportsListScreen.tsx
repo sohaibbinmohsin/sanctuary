@@ -24,6 +24,7 @@ import {
   type ReportCompletionResult,
 } from '@/features/reports/domain/reportOutcomes'
 import { ReportTimelineCard } from '@/features/reports/components/ReportTimelineCard'
+import { OpenRequestsSection } from '@/features/reports/components/OpenRequestsSection'
 import { localDateString } from '@/shared/lib/checklist/missedStreak'
 import {
   getReportsScrollPosition,
@@ -380,6 +381,14 @@ export function ReportsListScreen() {
           ) : undefined
         }
       />
+
+      {orgId ? (
+        <OpenRequestsSection
+          orgId={orgId}
+          serviceCities={member?.serviceCities ?? []}
+          onAccepted={() => void fetchReports(true)}
+        />
+      ) : null}
 
       <div className="reports-search-bar-wrap" style={{ marginBottom: '0.75rem' }}>
         <div className="filter-bar__search">
