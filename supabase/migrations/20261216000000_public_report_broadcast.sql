@@ -29,7 +29,7 @@ end $$;
 
 create index if not exists idx_rescue_reports_open_broadcast
   on public.rescue_reports (lower(trim(city)), created_at desc)
-  where is_public_broadcast = true and org_id is null and archived = 0;
+  where is_public_broadcast = true and org_id is null and archived = false;
 
 alter table public.report_photos
   alter column org_id drop not null;
@@ -89,7 +89,7 @@ create policy rescue_reports_open_broadcast_select on public.rescue_reports for 
   using (
     is_public_broadcast = true
     and org_id is null
-    and archived = 0
+    and archived = false
     and exists (
       select 1
       from public.org_members m
@@ -123,7 +123,7 @@ create policy report_photos_open_broadcast_select on public.report_photos for se
           or (
             r.is_public_broadcast = true
             and r.org_id is null
-            and r.archived = 0
+            and r.archived = false
             and exists (
               select 1
               from public.org_members m
@@ -233,7 +233,7 @@ begin
   from public.rescue_reports r
   where r.is_public_broadcast = true
     and r.org_id is null
-    and r.archived = 0
+    and r.archived = false
     and public.org_accepts_public_city(p_org_id, r.city)
     and not exists (
       select 1
@@ -278,7 +278,7 @@ begin
   where id = p_report_id
     and is_public_broadcast = true
     and org_id is null
-    and archived = 0
+    and archived = false
     and public.org_accepts_public_city(p_org_id, city)
   returning * into v_report;
 
@@ -370,7 +370,7 @@ begin
   into v_report
   from public.rescue_reports r
   where r.is_public_trackable = true
-    and r.archived = 0
+    and r.archived = false
     and (
       upper(r.report_number) = upper(trim(p_report_number))
       or (v_digits <> '' and regexp_replace(r.report_number, '\D+', '', 'g') = v_digits)

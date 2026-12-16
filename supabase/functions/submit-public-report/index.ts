@@ -175,7 +175,7 @@ Deno.serve(async (req) => {
           org_id: null,
           report_id: reportId,
           r2_key: r2Key,
-          local_only: 0,
+          local_only: false,
           upload_state: 'uploaded',
           created_at: now,
         })),
