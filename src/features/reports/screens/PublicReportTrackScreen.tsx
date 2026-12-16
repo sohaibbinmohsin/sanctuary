@@ -31,6 +31,8 @@ import {
   getTrackingNotice,
 } from '@/features/reports/domain/partners'
 import { SanctuaryFooter } from '@/shared/ui/SanctuaryFooter'
+import { ReportLocationMap } from '@/features/reports/components/ReportLocationMap'
+import { isCentroidCoordinates } from '@/features/reports/domain/pakistanLocations'
 import { useReportLanguage } from '@/features/reports/hooks/useReportLanguage'
 import {
   EMERGENCY_PIPELINE_STAGES,
@@ -555,11 +557,6 @@ export function PublicReportTrackScreen() {
     }
   }
 
-  const coordinatesText =
-    typeof report.latitude === 'number' && typeof report.longitude === 'number'
-      ? `${report.latitude.toFixed(5)}, ${report.longitude.toFixed(5)}`
-      : null
-
   return (
     <div className="public-track-page" dir={isRtl ? 'rtl' : 'ltr'} lang={lang}>
       <header className="public-track-page__header">
@@ -819,13 +816,23 @@ export function PublicReportTrackScreen() {
                             : report.location_landmark}
                         </span>
                       </div>
-                      {coordinatesText && (
-                        <div className="public-track__item">
-                          <span className="public-track__item-label">Coordinates</span>
-                          <span className="public-track__item-value"><bdi dir="ltr" className="public-track__ltr-text">{coordinatesText}</bdi></span>
-                        </div>
-                      )}
                     </div>
+                    {typeof report.latitude === 'number' && typeof report.longitude === 'number' && (
+                      <div className="public-track__map-wrap">
+                        <ReportLocationMap
+                          latitude={report.latitude}
+                          longitude={report.longitude}
+                          areaName={report.location_area}
+                          landmark={report.location_landmark}
+                          isCentroid={isCentroidCoordinates(
+                            report.latitude,
+                            report.longitude,
+                            report.location_area,
+                            report.city,
+                          )}
+                        />
+                      </div>
+                    )}
                   </div>
 
                   {photos && photos.length > 0 && (
