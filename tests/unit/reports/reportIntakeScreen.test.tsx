@@ -621,10 +621,10 @@ describe('ReportIntakeScreen', () => {
     )
   })
 
-  it('requires Phone, Name, CNIC and at least one location for Citizen Call, but allows Landmark-only location', async () => {
+  it('requires City, Area / Neighborhood, Phone, Name, and CNIC for Citizen Call', async () => {
     vi.spyOn(domainModule, 'generateReportNumber').mockResolvedValue('PARC-R199')
     const createReportSpy = vi.spyOn(domainModule, 'createRescueReport').mockResolvedValue({
-      id: 'rep-landmark',
+      id: 'rep-req',
       org_id: 'org-1',
       report_number: 'PARC-R199',
     } as any)
@@ -641,11 +641,16 @@ describe('ReportIntakeScreen', () => {
 
     const form = container.querySelector('form') as HTMLFormElement
     fireEvent.submit(form)
-    expect(await screen.findByText(/Please provide at least one location detail/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Please provide a location area/i)).toBeInTheDocument()
 
-    // Fill only Landmark (leave Area and GPS empty)
-    fireEvent.change(screen.getByLabelText(/Landmark/i), {
-      target: { value: 'Opposite Fresco Sweets' },
+    // Clear City and verify City is required
+    fireEvent.change(screen.getByLabelText(/^City/i), { target: { value: '' } })
+    fireEvent.submit(form)
+    expect(await screen.findByText(/Please provide a city/i)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/^City/i), { target: { value: 'Lahore' } })
+    fireEvent.change(screen.getByLabelText(/Area \/ Neighborhood/i), {
+      target: { value: 'Gulberg III' },
     })
     fireEvent.submit(form)
     expect(await screen.findByText(/Please enter a valid phone number/i)).toBeInTheDocument()
@@ -671,8 +676,8 @@ describe('ReportIntakeScreen', () => {
       expect(createReportSpy).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({
-          locationArea: '',
-          locationLandmark: 'Opposite Fresco Sweets',
+          city: 'Lahore',
+          locationArea: 'Gulberg III',
           reporterPhone: '0300 1234567',
           reporterName: 'Usman Ali',
           reporterCnic: '42101-1234567-1',

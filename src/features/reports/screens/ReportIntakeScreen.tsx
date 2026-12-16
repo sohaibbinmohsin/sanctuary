@@ -372,15 +372,9 @@ export function ReportIntakeScreen() {
       : new Date().toISOString()
 
     const complaintTrimmed = chiefComplaint.trim()
-    const cityTrimmed = city.trim() || 'Lahore'
+    const cityTrimmed = city.trim()
     const isDirectWalkIn = isWalkIn
     const hasCoords = latitude != null && longitude != null
-    const hasAnyLocation = Boolean(
-      locationArea.trim() ||
-        locationLandmark.trim() ||
-        hasCoords ||
-        locationLinkInput.trim(),
-    )
     const areaTrimmed =
       locationArea.trim() ||
       (hasCoords ? 'Current location' : isDirectWalkIn ? 'Clinic / Shelter' : '')
@@ -390,8 +384,13 @@ export function ReportIntakeScreen() {
       return
     }
 
-    if (!hasAnyLocation) {
-      setError('Please provide at least one location detail (area, landmark, GPS coordinates, or location link).')
+    if (!cityTrimmed) {
+      setError('Please provide a city.')
+      return
+    }
+
+    if (!areaTrimmed) {
+      setError('Please provide a location area.')
       return
     }
 
@@ -1336,7 +1335,6 @@ export function ReportIntakeScreen() {
 
           <AutocompleteField
             label="City"
-            hint="optional"
             placeholder="e.g. Lahore, Karachi, Islamabad"
             value={city}
             onChange={(val) => {
@@ -1344,11 +1342,11 @@ export function ReportIntakeScreen() {
               if (error) setError(null)
             }}
             suggestions={getAllSupportedCities()}
+            required
           />
 
           <AutocompleteField
             label="Area / Neighborhood"
-            hint="optional"
             placeholder={
               city.toLowerCase() === 'lahore'
                 ? 'e.g. Gulberg III, DHA Phase 5, Model Town'
@@ -1369,6 +1367,7 @@ export function ReportIntakeScreen() {
             }}
             suggestions={getAreasForCity(city)}
             filterFn={(q) => filterAreas(city, q)}
+            required={!isWalkIn}
           />
 
           <TextField

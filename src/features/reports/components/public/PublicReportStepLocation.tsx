@@ -402,6 +402,7 @@ export function PublicReportStepLocation({
                 placeholder={t.areaPlaceholder}
                 value={draft.locationArea}
                 onChange={(e) => onUpdate({ locationArea: e.target.value })}
+                required
               />
               <datalist id="area-suggestions">
                 {cityAreas.map((a) => (
