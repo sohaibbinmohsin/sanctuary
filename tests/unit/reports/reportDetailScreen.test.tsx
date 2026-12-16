@@ -828,8 +828,8 @@ describe('ReportDetailScreen', () => {
         </MemoryRouter>,
       )
 
-      const shareBtn = await screen.findByRole('button', { name: /Share tracking link/i })
-      fireEvent.click(shareBtn)
+      fireEvent.click(await screen.findByRole('button', { name: /More stage actions/i }))
+      fireEvent.click(await screen.findByRole('button', { name: /Share tracking link/i }))
 
       const dialog = await screen.findByRole('dialog', { name: /Share public tracking link/i })
       expect(dialog).toBeInTheDocument()
@@ -840,8 +840,9 @@ describe('ReportDetailScreen', () => {
       expect(rpcMock).not.toHaveBeenCalled()
       expect(screen.queryByRole('dialog', { name: /Share public tracking link/i })).not.toBeInTheDocument()
 
-      // Re-open and confirm
-      fireEvent.click(shareBtn)
+      // Re-open dropdown and confirm
+      fireEvent.click(await screen.findByRole('button', { name: /More stage actions/i }))
+      fireEvent.click(await screen.findByRole('button', { name: /Share tracking link/i }))
       fireEvent.click(await screen.findByRole('button', { name: /Make public & copy link/i }))
 
       await waitFor(() => {
@@ -849,7 +850,7 @@ describe('ReportDetailScreen', () => {
           p_report_id: 'rep-priv',
         })
       })
-      expect(await screen.findByText(/\/report\/track\/PARC-R500/)).toBeInTheDocument()
+      expect(await screen.findByText(/Public tracking link copied to clipboard/i)).toBeInTheDocument()
     } finally {
       ;(supabase as any).rpc = prevRpc
     }

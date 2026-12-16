@@ -24,7 +24,11 @@ import {
   type ReportCompletionResult,
 } from '@/features/reports/domain/reportOutcomes'
 import { ReportTimelineCard } from '@/features/reports/components/ReportTimelineCard'
-import { OpenRequestsSection } from '@/features/reports/components/OpenRequestsSection'
+import { supabase } from '@/shared/lib/supabase'
+import {
+  listOpenPublicReports,
+  openPublicReportToRescueReport,
+} from '@/features/reports/domain/publicBroadcast'
 import { localDateString } from '@/shared/lib/checklist/missedStreak'
 import {
   getReportsScrollPosition,
@@ -70,6 +74,7 @@ export function ReportsListScreen() {
   const [completionMap, setCompletionMap] = useState<Map<string, ReportCompletionResult>>(new Map())
   const [summary, setSummary] = useState<RescueOperationsSummary | null>(() => initialCache?.summary ?? null)
   const [inProgressCount, setInProgressCount] = useState<number | null>(null)
+  const [openPublicCount, setOpenPublicCount] = useState(0)
   const [activeFilter, setActiveFilter] = useState<FilterKey>(() => initialCache?.activeFilter ?? 'all')
   const [searchQuery, setSearchQuery] = useState(() => initialCache?.searchQuery ?? '')
   const deferredQuery = useDeferredValue(searchQuery)
@@ -105,6 +110,13 @@ export function ReportsListScreen() {
     try {
       let targetFilter = activeFilter
 
+      const canReceivePublicReports =
+        Boolean(typeof member?.hasModule === 'function' && member.hasModule('reports')) && (member?.serviceCities?.length ?? 0) > 0
+      const openPublicItems = canReceivePublicReports
+        ? await listOpenPublicReports(orgId).catch(() => [])
+        : []
+      setOpenPublicCount(openPublicItems.length)
+
       let sum: RescueOperationsSummary | null = null
       // Option 2 (Smart Operational Default):
       // On initial load, inspect counts: prioritize New reports, then In Progress, else All
@@ -112,7 +124,7 @@ export function ReportsListScreen() {
         defaultSelectedRef.current = true
         sum = await getRescueOperationsSummary(db, orgId)
         setSummary(sum)
-        if (sum.awaitingTriage > 0) {
+        if (sum.awaitingTriage + openPublicItems.length > 0) {
           targetFilter = 'new'
         } else if ((sum.inProgress ?? sum.inField) > 0) {
           targetFilter = 'in_progress'
@@ -138,6 +150,13 @@ export function ReportsListScreen() {
         allReports = [...(inProgressReports || []), ...attendedOnly]
       } else {
         allReports = (await getRescueReports(db, orgId, targetFilter as RescueReportFilter)) || []
+      }
+
+      if (targetFilter === 'new' || targetFilter === 'all') {
+        allReports = [
+          ...openPublicItems.map(openPublicReportToRescueReport),
+          ...allReports,
+        ]
       }
 
       // Deduplicate reports by id
@@ -219,7 +238,7 @@ export function ReportsListScreen() {
     } finally {
       setLoading(false)
     }
-  }, [db, orgId, activeFilter])
+  }, [db, orgId, activeFilter, member])
 
   useEffect(() => {
     const cached = orgId ? getCachedReports(orgId) : null
@@ -229,6 +248,30 @@ export function ReportsListScreen() {
     )
     fetchReports(hasData)
   }, [fetchReports, orgId, activeFilter])
+
+  useEffect(() => {
+    if (!orgId || !(typeof member?.hasModule === 'function' && member.hasModule('reports')) || (member?.serviceCities?.length ?? 0) === 0) {
+      return
+    }
+    if (typeof supabase?.channel !== 'function') return
+
+    const channel = supabase
+      .channel(`reports-list-public-${orgId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'rescue_reports' },
+        () => {
+          void fetchReports(true)
+        },
+      )
+      .subscribe()
+
+    return () => {
+      if (typeof supabase?.removeChannel === 'function') {
+        void supabase.removeChannel(channel)
+      }
+    }
+  }, [orgId, member, fetchReports])
 
   // Filter reports by search query
   const filteredReports = useMemo(() => {
@@ -382,14 +425,6 @@ export function ReportsListScreen() {
         }
       />
 
-      {orgId ? (
-        <OpenRequestsSection
-          orgId={orgId}
-          serviceCities={member?.serviceCities ?? []}
-          onAccepted={() => void fetchReports(true)}
-        />
-      ) : null}
-
       <div className="reports-search-bar-wrap" style={{ marginBottom: '0.75rem' }}>
         <div className="filter-bar__search">
           <MagnifyingGlass size={18} weight="bold" aria-hidden />
@@ -417,7 +452,7 @@ export function ReportsListScreen() {
         {FILTER_CONFIG.map(({ key, label }) => {
           const count =
             key === 'new'
-              ? (summary?.awaitingTriage ?? 0)
+              ? (summary?.awaitingTriage ?? 0) + openPublicCount
               : key === 'in_progress'
                 ? (activeFilter === 'in_progress'
                     ? (!loading || reports.length > 0 ? reports.length : (inProgressCount ?? summary?.inProgress ?? summary?.inField ?? 0))

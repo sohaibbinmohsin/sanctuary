@@ -155,7 +155,7 @@ Deno.serve(async (req) => {
       reporter_name: reporterName,
       reporter_phone: reporterPhone,
       reporter_cnic: formattedCnic,
-      intake_source: 'citizen',
+      intake_source: 'public_form',
       stage_logged_at: now,
       created_at: now,
       updated_at: now,
@@ -175,7 +175,7 @@ Deno.serve(async (req) => {
       : []
 
     if (photoKeys.length > 0) {
-      await admin.from('report_photos').insert(
+      const { error: photoInsertErr } = await admin.from('report_photos').insert(
         photoKeys.map((r2Key) => ({
           id: crypto.randomUUID(),
           org_id: null,
@@ -186,6 +186,9 @@ Deno.serve(async (req) => {
           created_at: now,
         })),
       )
+      if (photoInsertErr) {
+        console.error('Failed to insert public report_photos:', photoInsertErr)
+      }
     }
 
     return new Response(

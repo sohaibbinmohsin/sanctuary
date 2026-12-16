@@ -80,7 +80,7 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
       reporter_name: draft.reporterName || null,
       reporter_phone: draft.reporterPhone || null,
       reporter_cnic: draft.reporterCnic || null,
-      intake_source: 'citizen',
+      intake_source: 'public_form',
       animal_count: draft.animalCount || 1,
       group_breakdown: draft.groupBreakdown || null,
       ai_analysis: draft.aiAnalysis || null,
@@ -236,7 +236,11 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
             }
             uploadedPhotoKeys.push(publicUrl || key)
           } catch (photoErr) {
-            console.warn('Could not upload public report photo:', photoErr)
+            throw new Error(
+              photoErr instanceof Error
+                ? photoErr.message
+                : 'Could not upload attached photo. Please try again.',
+            )
           }
         }
 
@@ -304,7 +308,7 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
         reporter_name: draft.reporterName || null,
         reporter_phone: draft.reporterPhone || null,
         reporter_cnic: draft.reporterCnic || null,
-        intake_source: 'citizen',
+        intake_source: 'public_form',
         animal_count: draft.animalCount,
         group_breakdown: draft.groupBreakdown || null,
         ai_analysis: draft.aiAnalysis || null,
