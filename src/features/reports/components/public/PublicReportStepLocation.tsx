@@ -204,7 +204,8 @@ export function PublicReportStepLocation({
     if (photos.length === 0) return
     const hasCoords = draft.latitude != null && draft.longitude != null
     const hasArea = draft.locationArea.trim().length > 0
-    if (!hasCoords && !hasArea) return
+    const hasLandmark = draft.locationLandmark.trim().length > 0
+    if (!hasCoords && !hasArea && !hasLandmark) return
 
     if (!hasArea && hasCoords) {
       onUpdate({ locationArea: 'Current location' })
@@ -213,7 +214,11 @@ export function PublicReportStepLocation({
   }
 
   const hasCoords = draft.latitude != null && draft.longitude != null
-  const canContinue = photos.length > 0 && (hasCoords || draft.locationArea.trim().length > 0)
+  const canContinue =
+    photos.length > 0 &&
+    (hasCoords ||
+      draft.locationArea.trim().length > 0 ||
+      draft.locationLandmark.trim().length > 0)
 
   return (
     <form onSubmit={handleSubmit} className="public-report__step-form">

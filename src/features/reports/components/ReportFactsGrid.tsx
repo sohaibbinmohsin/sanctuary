@@ -26,6 +26,7 @@ export function ReportFactsGrid({ report }: ReportFactsGridProps) {
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({})
   const [coordsCopied, setCoordsCopied] = useState(false)
   const [isLightboxOpen, setIsLightboxOpen] = useState(false)
+  const [photoLightboxIndex, setPhotoLightboxIndex] = useState<number | null>(null)
 
   const isCentroid = useMemo(() => {
     return isCentroidCoordinates(
@@ -37,15 +38,22 @@ export function ReportFactsGrid({ report }: ReportFactsGridProps) {
   }, [report.latitude, report.longitude, report.location_area, report.city])
 
   useEffect(() => {
-    if (!isLightboxOpen) return
+    if (!isLightboxOpen && photoLightboxIndex === null) return
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsLightboxOpen(false)
+        setPhotoLightboxIndex(null)
+      } else if (photoLightboxIndex !== null && photos.length > 1) {
+        if (e.key === 'ArrowRight') {
+          setPhotoLightboxIndex((i) => (i === null ? null : (i + 1) % photos.length))
+        } else if (e.key === 'ArrowLeft') {
+          setPhotoLightboxIndex((i) => (i === null ? null : (i - 1 + photos.length) % photos.length))
+        }
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isLightboxOpen])
+  }, [isLightboxOpen, photoLightboxIndex, photos.length])
 
   const handleCopyCoordinates = useCallback(() => {
     if (report.latitude == null || report.longitude == null) return
@@ -122,29 +130,38 @@ export function ReportFactsGrid({ report }: ReportFactsGridProps) {
                 marginTop: '0.5rem',
               }}
             >
-              {photos.map((p) => {
+              {photos.map((p, index) => {
                 const url = photoUrls[p.id]
-                return (
-                  <div
+                const thumbStyle = {
+                  width: '5.5rem',
+                  height: '5.5rem',
+                  borderRadius: 'var(--radius-md)',
+                  overflow: 'hidden',
+                  border: '1px solid var(--color-border)',
+                  backgroundColor: 'var(--color-surface)',
+                  padding: 0,
+                } as const
+                return url ? (
+                  <button
                     key={p.id}
+                    type="button"
+                    aria-label={`View proof photo ${index + 1}`}
+                    onClick={() => setPhotoLightboxIndex(index)}
                     style={{
-                      width: '5.5rem',
-                      height: '5.5rem',
-                      borderRadius: 'var(--radius-md)',
-                      overflow: 'hidden',
-                      border: '1px solid var(--color-border)',
-                      backgroundColor: 'var(--color-surface)',
+                      ...thumbStyle,
+                      cursor: 'pointer',
+                      display: 'block',
                     }}
                   >
-                    {url ? (
-                      <img
-                        src={url}
-                        alt="Proof thumbnail"
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
-                    ) : (
-                      <div className="skeleton" style={{ width: '100%', height: '100%' }} />
-                    )}
+                    <img
+                      src={url}
+                      alt={`Proof photo ${index + 1}`}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
+                  </button>
+                ) : (
+                  <div key={p.id} style={thumbStyle}>
+                    <div className="skeleton" style={{ width: '100%', height: '100%' }} />
                   </div>
                 )
               })}
@@ -526,6 +543,38 @@ export function ReportFactsGrid({ report }: ReportFactsGridProps) {
           </div>
         </div>
       )}
+      {/* Photo Lightbox UI */}
+      {photoLightboxIndex !== null &&
+        photos[photoLightboxIndex] &&
+        photoUrls[photos[photoLightboxIndex].id] && (
+          <div
+            className="proof-viewer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Report photo preview"
+            onClick={() => setPhotoLightboxIndex(null)}
+          >
+            <button
+              type="button"
+              className="proof-viewer__close"
+              aria-label="Close"
+              onClick={() => setPhotoLightboxIndex(null)}
+            >
+              <X size={22} weight="bold" aria-hidden />
+            </button>
+            <img
+              src={photoUrls[photos[photoLightboxIndex].id]}
+              alt={`Proof photo ${photoLightboxIndex + 1}`}
+              className="proof-viewer__img"
+              onClick={(e) => e.stopPropagation()}
+            />
+            {photos.length > 1 ? (
+              <p className="proof-viewer__meta muted">
+                {photoLightboxIndex + 1} of {photos.length}
+              </p>
+            ) : null}
+          </div>
+        )}
     </div>
   )
 }

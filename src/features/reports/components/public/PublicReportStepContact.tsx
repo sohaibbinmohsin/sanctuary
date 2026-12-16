@@ -39,11 +39,12 @@ export function PublicReportStepContact({
   const cnicValidation = validateCnic(draft.reporterCnic)
 
   const isPhoneValid = draft.reporterPhone.trim().length > 0 && phoneValidation.isValid
-  const isCnicValid = !draft.reporterCnic.trim() || cnicValidation.isValid
+  const isNameValid = draft.reporterName.trim().length > 0
+  const isCnicValid = draft.reporterCnic.trim().length > 0 && cnicValidation.isValid
 
   function handleFormSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!isPhoneValid || !isCnicValid) return
+    if (!isPhoneValid || !isNameValid || !isCnicValid) return
     onSubmit(e, honeypot)
   }
 
@@ -98,6 +99,7 @@ export function PublicReportStepContact({
           placeholder={t.fullNamePlaceholder}
           value={draft.reporterName}
           onChange={(e) => onUpdate({ reporterName: e.target.value })}
+          required
         />
       </div>
 
@@ -113,6 +115,7 @@ export function PublicReportStepContact({
           placeholder={t.cnicPlaceholder}
           value={draft.reporterCnic}
           onChange={(e) => onUpdate({ reporterCnic: formatCnic(e.target.value) })}
+          required
         />
         {draft.reporterCnic.trim() ? (
           cnicValidation.isValid ? (
@@ -157,7 +160,7 @@ export function PublicReportStepContact({
         <div className="public-report__summary-row">
           <span>{t.summaryLocation}</span>
           <strong>
-            {draft.locationArea}, {draft.city}
+            {draft.locationArea ? `${draft.locationArea}, ` : ''}{draft.city}
             {draft.locationLandmark ? ` (${draft.locationLandmark})` : ''}
           </strong>
         </div>
@@ -186,7 +189,7 @@ export function PublicReportStepContact({
         <button
           type="submit"
           className={`public-report__btn public-report__btn--primary ${submitting ? 'public-report__btn--loading' : ''}`}
-          disabled={submitting || !isPhoneValid || !isCnicValid}
+          disabled={submitting || !isPhoneValid || !isNameValid || !isCnicValid}
         >
           {submitting ? (
             <>

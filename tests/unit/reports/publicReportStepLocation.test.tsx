@@ -446,4 +446,37 @@ describe('PublicReportStepLocation', () => {
     expect(container.textContent).not.toContain('\u2014')
     expect(container.textContent).not.toContain('--')
   })
+
+  it('allows continuing with only landmark filled and blocks when no location field is filled', () => {
+    const onNext = vi.fn()
+    const mockPhotos = [{ id: 'p1', url: 'blob:1', blob: new Blob(['1']) }]
+    const { rerender } = render(
+      <PublicReportStepLocation
+        draft={{ ...INITIAL_DRAFT, locationArea: '', locationLandmark: '' }}
+        photos={mockPhotos}
+        onUpdate={vi.fn()}
+        onAddPhotos={vi.fn()}
+        onRemovePhoto={vi.fn()}
+        onBack={vi.fn()}
+        onNext={onNext}
+      />
+    )
+    const nextBtn = screen.getByRole('button', { name: /Continue to Contact/i })
+    expect(nextBtn).toBeDisabled()
+
+    rerender(
+      <PublicReportStepLocation
+        draft={{ ...INITIAL_DRAFT, locationArea: '', locationLandmark: 'Opposite Fresco Sweets' }}
+        photos={mockPhotos}
+        onUpdate={vi.fn()}
+        onAddPhotos={vi.fn()}
+        onRemovePhoto={vi.fn()}
+        onBack={vi.fn()}
+        onNext={onNext}
+      />
+    )
+    expect(nextBtn).not.toBeDisabled()
+    fireEvent.click(nextBtn)
+    expect(onNext).toHaveBeenCalledTimes(1)
+  })
 })

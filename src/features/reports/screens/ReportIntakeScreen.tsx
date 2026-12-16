@@ -380,12 +380,20 @@ export function ReportIntakeScreen() {
       : new Date().toISOString()
 
     const complaintTrimmed = chiefComplaint.trim()
-    const cityTrimmed = city.trim() || 'Lahore'
+    const cityTrimmed = city.trim()
     const isDirectWalkIn = isWalkIn
-    const areaTrimmed = locationArea.trim() || (isDirectWalkIn ? 'Clinic / Shelter' : '')
+    const hasCoords = latitude != null && longitude != null
+    const areaTrimmed =
+      locationArea.trim() ||
+      (hasCoords ? 'Current location' : isDirectWalkIn ? 'Clinic / Shelter' : '')
 
     if (!complaintTrimmed) {
       setError('Please provide a chief complaint or injury description.')
+      return
+    }
+
+    if (!cityTrimmed) {
+      setError('Please provide a city.')
       return
     }
 
@@ -394,13 +402,23 @@ export function ReportIntakeScreen() {
       return
     }
 
-    if (reporterPhone.trim() && !phoneValidation.isValid) {
-      setError(phoneValidation.error || 'Please enter a valid phone number (e.g. 0300 1234567).')
-      return
-    }
+    const isReporterRequired = isCnicIntakeSource(intakeSource)
 
-    if (isCnicIntakeSource(intakeSource) && reporterCnic.trim() && !cnicValidation.isValid) {
-      setError(cnicValidation.error || 'Please enter a valid 13-digit CNIC (e.g. 42101-1234567-1).')
+    if (isReporterRequired) {
+      if (!reporterPhone.trim() || !phoneValidation.isValid) {
+        setError(phoneValidation.error || 'Please enter a valid phone number (e.g. 0300 1234567).')
+        return
+      }
+      if (!reporterName.trim()) {
+        setError('Please enter the reporter name.')
+        return
+      }
+      if (!reporterCnic.trim() || !cnicValidation.isValid) {
+        setError(cnicValidation.error || 'Please enter a valid 13-digit CNIC (e.g. 42101-1234567-1).')
+        return
+      }
+    } else if (reporterPhone.trim() && !phoneValidation.isValid) {
+      setError(phoneValidation.error || 'Please enter a valid phone number (e.g. 0300 1234567).')
       return
     }
 
@@ -1166,7 +1184,8 @@ export function ReportIntakeScreen() {
                       ? 'Partner Contact Phone'
                       : 'Phone'
               }
-              hint="optional"
+              hint={isCnicIntakeSource(intakeSource) ? undefined : 'optional'}
+              required={isCnicIntakeSource(intakeSource)}
               type="tel"
               placeholder={
                 intakeSource === 'rescue_1122'
@@ -1242,7 +1261,8 @@ export function ReportIntakeScreen() {
                       ? 'Referring Partner / Shelter'
                       : 'Name'
               }
-              hint="optional"
+              hint={isCnicIntakeSource(intakeSource) ? undefined : 'optional'}
+              required={isCnicIntakeSource(intakeSource)}
               placeholder={
                 intakeSource === 'rescue_1122'
                   ? 'e.g. Tariq / Control Room'
@@ -1275,7 +1295,8 @@ export function ReportIntakeScreen() {
                       ? 'Focal Person / Ref #'
                       : 'CNIC'
               }
-              hint="optional"
+              hint={isCnicIntakeSource(intakeSource) ? undefined : 'optional'}
+              required={isCnicIntakeSource(intakeSource)}
               placeholder={
                 intakeSource === 'rescue_1122'
                   ? 'e.g. LHR-8910'

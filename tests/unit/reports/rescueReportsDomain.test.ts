@@ -12,6 +12,7 @@ import {
   createAnimalFromRescueReport,
   updateRescueReport,
   formatIntakeSourceLabel,
+  recoverStaleUploadingReportPhotos,
   INTAKE_SOURCE_LABELS,
   type CreateRescueReportInput,
   type IntakeSource,
@@ -718,6 +719,30 @@ describe('rescueReports domain', () => {
       expect(formatIntakeSourceLabel('citizen')).toBe('Citizen Call')
       expect(formatIntakeSourceLabel(null)).toBe('Citizen Call')
       expect(formatIntakeSourceLabel('unknown')).toBe('Citizen Call')
+    })
+  })
+
+  describe('recoverStaleUploadingReportPhotos', () => {
+    it('resets stale uploading rows without r2_key to pending and marks rows with r2_key as uploaded', async () => {
+      const execute = vi.fn().mockResolvedValue({})
+      const mockDb = {
+        getAll: vi.fn().mockResolvedValue([
+          { id: 'photo-1', r2_key: null },
+          { id: 'photo-2', r2_key: 'https://cdn.example.com/org/reports/r1/photo-2.jpg' },
+        ]),
+        execute,
+      } as any
+
+      const count = await recoverStaleUploadingReportPhotos(mockDb)
+      expect(count).toBe(2)
+      expect(execute).toHaveBeenCalledWith(
+        `UPDATE report_photos SET upload_state = 'pending' WHERE id = ?`,
+        ['photo-1'],
+      )
+      expect(execute).toHaveBeenCalledWith(
+        `UPDATE report_photos SET upload_state = 'uploaded', local_only = 0 WHERE id = ?`,
+        ['photo-2'],
+      )
     })
   })
 })

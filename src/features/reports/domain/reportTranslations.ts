@@ -277,9 +277,9 @@ export const TRANSLATIONS_EN: ReportTranslations = {
 
   phoneLabel: 'Mobile phone number',
   phonePlaceholder: '0300 1234567',
-  fullNameLabel: 'Your name (optional)',
+  fullNameLabel: 'Your name',
   fullNamePlaceholder: 'e.g. Usman Ali',
-  cnicLabel: 'CNIC (optional)',
+  cnicLabel: 'CNIC',
   cnicPlaceholder: '42101-1234567-1',
   saveProfileToggle: 'Remember my contact details on this device for future rescue reports',
   reviewSummaryHeading: 'Report Summary',
@@ -407,9 +407,9 @@ export const TRANSLATIONS_UR: ReportTranslations = {
 
   phoneLabel: 'فون نمبر',
   phonePlaceholder: '0300 1234567',
-  fullNameLabel: 'آپ کا نام (اختیاری)',
+  fullNameLabel: 'آپ کا نام',
   fullNamePlaceholder: 'مثلاً احمد خان',
-  cnicLabel: 'شناختی کارڈ نمبر (اختیاری)',
+  cnicLabel: 'شناختی کارڈ نمبر',
   cnicPlaceholder: '42101-1234567-1',
   saveProfileToggle: 'آئندہ رپورٹس کے لیے میری معلومات اس ڈیوائس پر محفوظ رکھیں',
   reviewSummaryHeading: 'رپورٹ کا خلاصہ',
