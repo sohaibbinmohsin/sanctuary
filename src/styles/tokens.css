@@ -81,7 +81,7 @@
   --safe-top: env(safe-area-inset-top, 0px);
 
   --z-nav: 30;
-  --z-toast: 40;
+  --z-toast: 21000;
   --z-banner: 35;
   --z-modal: 10000;
   --z-popover: 15000;
