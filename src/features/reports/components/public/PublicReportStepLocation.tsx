@@ -358,11 +358,6 @@ export function PublicReportStepLocation({
                 <span className="public-report__loc-confirmed-title">
                   <Check size={16} weight="bold" aria-hidden /> {fromExif ? t.gpsExtractedFromPhoto : t.locationConfirmed}
                 </span>
-                {draft.locationArea && draft.locationArea !== 'Current location' ? (
-                  <span className="public-report__loc-confirmed-coords">
-                    {draft.locationArea}{draft.city ? `, ${draft.city}` : ''}
-                  </span>
-                ) : null}
               </div>
               <button
                 type="button"
@@ -382,7 +377,7 @@ export function PublicReportStepLocation({
               />
             </div>
             <p className="public-report__hint" style={{ margin: 0 }}>
-              Drag the pin or tap the map to adjust the exact spot.
+              Move the map under the pin to adjust the exact spot.
             </p>
           </div>
         ) : null}
@@ -491,7 +486,7 @@ export function PublicReportStepLocation({
                   />
                 </div>
                 <p className="public-report__hint" style={{ margin: 0 }}>
-                  Drag the pin or tap the map to adjust the exact spot.
+                  Move the map under the pin to adjust the exact spot.
                 </p>
               </div>
             ) : null}
