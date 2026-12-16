@@ -10,6 +10,7 @@ import {
 
 import type { CurrencyCode } from '@/features/ledger/domain/ledger'
 import { parseEnabledModules, type AppModuleId } from '@/shared/domain/modules'
+import { parseServiceCities } from '@/shared/domain/serviceCities'
 
 export type CurrentMember = {
   id: string
@@ -24,6 +25,7 @@ export type CurrentMember = {
   setupCompleted: boolean
   currency: CurrencyCode
   enabledModules: Set<AppModuleId>
+  serviceCities: string[]
   hasModule: (module: AppModuleId) => boolean
 }
 
@@ -40,6 +42,7 @@ export type MemberRow = {
   org_setup_completed: number | null
   org_currency?: string | null
   org_enabled_modules?: string | null
+  org_service_cities?: unknown
 }
 
 export function mapMemberRow(row: MemberRow): CurrentMember {
@@ -57,6 +60,7 @@ export function mapMemberRow(row: MemberRow): CurrentMember {
     setupCompleted: row.org_setup_completed === 1,
     currency: (row.org_currency === 'USD' ? 'USD' : 'PKR') as CurrencyCode,
     enabledModules,
+    serviceCities: parseServiceCities(row.org_service_cities),
     hasModule: (module: AppModuleId) => enabledModules.has(module),
   }
 }
@@ -99,7 +103,8 @@ export function useCurrentMember(): {
               o.public_enabled as org_public_enabled, o.public_slug as org_public_slug,
               o.setup_completed as org_setup_completed,
               o.currency as org_currency,
-              o.enabled_modules as org_enabled_modules
+              o.enabled_modules as org_enabled_modules,
+              o.service_cities as org_service_cities
        FROM org_members m
        JOIN organizations o ON o.id = m.org_id
        WHERE m.user_id = ?
@@ -148,6 +153,7 @@ export function useCurrentMember(): {
       row?.org_setup_completed,
       row?.org_currency,
       row?.org_enabled_modules,
+      row?.org_service_cities,
     ],
   )
   const loading =
