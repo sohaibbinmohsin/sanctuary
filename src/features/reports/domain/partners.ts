@@ -1,11 +1,16 @@
+import { publicPhotoUrl } from '@/shared/lib/r2/upload'
+
 export interface RescuingPartner {
   id: string
   name: string
   shortName: string
+  initials?: string
   tag: string
   region: string
-  logoUrl: string
-  socialUrl: string
+  logoUrl?: string
+  socialUrl?: string
+  facebookUrl?: string
+  instagramUrl?: string
   websiteUrl?: string
   description: string
   isGovernmentOrInstitutional?: boolean
@@ -17,7 +22,7 @@ export const KNOWN_RESCUE_PARTNERS: Record<string, RescuingPartner> = {
     name: 'Police Animal Rescue Center',
     shortName: 'PARC Punjab Police',
     tag: 'Enforcement & Rescue',
-    region: 'Punjab · Lahore / Multan / Rawalpindi',
+    region: 'Lahore · Multan · Rawalpindi',
     logoUrl: '/partners/partner-parc.png',
     socialUrl: 'https://www.instagram.com/parcpoliceanimalrescuecentre/',
     isGovernmentOrInstitutional: true,
@@ -51,7 +56,7 @@ export const KNOWN_RESCUE_PARTNERS: Record<string, RescuingPartner> = {
     name: 'Whiskers FCCU',
     shortName: 'Whiskers FCCU',
     tag: 'Campus Rescue',
-    region: 'FCC University, Lahore',
+    region: 'Lahore',
     logoUrl: '/partners/partner-whiskers-fccu.png',
     socialUrl: 'https://www.instagram.com/whiskers.fccu/',
     description:
@@ -62,7 +67,7 @@ export const KNOWN_RESCUE_PARTNERS: Record<string, RescuingPartner> = {
     name: 'NUST Stray Animals Club',
     shortName: 'NSAC',
     tag: 'Campus Rescue',
-    region: 'NUST Islamabad',
+    region: 'Islamabad',
     logoUrl: '/partners/partner-nsac.png',
     socialUrl: 'https://www.instagram.com/nsac_nust/',
     description:
@@ -73,7 +78,7 @@ export const KNOWN_RESCUE_PARTNERS: Record<string, RescuingPartner> = {
     name: 'Animal Welfare Society LUMS',
     shortName: 'AWS LUMS',
     tag: 'Campus Rescue',
-    region: 'LUMS Lahore',
+    region: 'Lahore',
     logoUrl: '/partners/partner-aws-lums.png',
     socialUrl: 'https://www.instagram.com/aws_lums/',
     description:
@@ -102,38 +107,160 @@ export function extractCaseNumber(raw?: string | null): string {
   return digits || raw
 }
 
+function findMatchingKnownPartner(
+  orgName: string,
+  orgInitials: string,
+  orgId: string,
+  reportNumber: string,
+  assigned: string,
+): RescuingPartner | null {
+  const nameLower = orgName.toLowerCase()
+  const initUpper = orgInitials.toUpperCase()
+  const idLower = orgId.toLowerCase()
+  const numLower = reportNumber.toLowerCase()
+  const assignedLower = assigned.toLowerCase()
+
+  if (
+    nameLower.includes('police animal rescue') ||
+    initUpper === 'PARC' ||
+    idLower.includes('parc') ||
+    numLower.includes('parc') ||
+    assignedLower.includes('parc')
+  ) {
+    return KNOWN_RESCUE_PARTNERS.parc
+  }
+  if (
+    nameLower.includes('tales of second chances') ||
+    initUpper === 'TOSC' ||
+    idLower.includes('tosc') ||
+    numLower.includes('tosc') ||
+    assignedLower.includes('tosc')
+  ) {
+    return KNOWN_RESCUE_PARTNERS.tosc
+  }
+  if (
+    nameLower.includes('chiragh ghar') ||
+    initUpper === 'CGAR' ||
+    idLower.includes('chiragh') ||
+    assignedLower.includes('chiragh')
+  ) {
+    return KNOWN_RESCUE_PARTNERS.chiragh
+  }
+  if (
+    nameLower.includes('whiskers') ||
+    initUpper === 'FAW' ||
+    initUpper === 'FCCU' ||
+    idLower.includes('whiskers') ||
+    assignedLower.includes('whiskers')
+  ) {
+    return KNOWN_RESCUE_PARTNERS.whiskers
+  }
+  if (
+    nameLower.includes('nust stray') ||
+    initUpper === 'NSAC' ||
+    idLower.includes('nsac') ||
+    assignedLower.includes('nsac')
+  ) {
+    return KNOWN_RESCUE_PARTNERS.nsac
+  }
+  if (
+    nameLower.includes('animal welfare society') ||
+    initUpper.startsWith('AWS') ||
+    idLower.includes('aws') ||
+    assignedLower.includes('aws')
+  ) {
+    return KNOWN_RESCUE_PARTNERS.aws
+  }
+  if (
+    nameLower.includes('gaza animal') ||
+    initUpper.startsWith('GAR') ||
+    idLower.includes('gaza') ||
+    assignedLower.includes('gaza')
+  ) {
+    return KNOWN_RESCUE_PARTNERS.gaza
+  }
+
+  return null
+}
+
 /**
- * Resolves which partner organization is rescuing this case based on org_id,
- * report prefix, or regional dispatch assignment.
+ * Resolves the attending organization for a tracked rescue report using
+ * the organization record returned by get_public_report_by_number (falling back
+ * to matching known partner metadata only for that specific org, never forcing PARC).
  */
 export function resolveRescuingPartner(report?: Record<string, any> | null): RescuingPartner | null {
   if (!report) return null
 
-  const orgId = String(report.org_id || '').toLowerCase()
-  const reportNumber = String(report.report_number || '').toLowerCase()
-  const assigned = String(report.assigned_partner_id || report.rescuing_org || '').toLowerCase()
+  const orgId = String(report.org_id || '').trim()
+  const orgName = String(report.org_name || '').trim()
+  const orgInitials = String(report.org_initials || '').trim()
+  const reportNumber = String(report.report_number || '').trim()
+  const assigned = String(report.assigned_partner_id || report.rescuing_org || '').trim()
 
-  for (const [key, partner] of Object.entries(KNOWN_RESCUE_PARTNERS)) {
-    if (orgId.includes(key) || reportNumber.includes(key) || assigned.includes(key)) {
-      return partner
-    }
+  const knownMatch = findMatchingKnownPartner(
+    orgName,
+    orgInitials,
+    orgId,
+    reportNumber,
+    assigned,
+  )
+
+  if (!orgId && !orgName && !knownMatch) {
+    return null
   }
 
-  const status = String(report.status || '').toLowerCase()
-  const city = String(report.city || '').toLowerCase()
+  const displayName = orgName || knownMatch?.name || ''
+  if (!displayName) return null
 
-  // When a case is accepted, dispatched, attended, or resolved, map to the regional rescue partner
-  if (['accepted', 'dispatched', 'attended', 'resolved', 'completed'].includes(status)) {
-    if (city.includes('islamabad') || city.includes('rawalpindi')) {
-      return KNOWN_RESCUE_PARTNERS.parc
-    }
-    if (city.includes('karachi')) {
-      return KNOWN_RESCUE_PARTNERS.tosc
-    }
-    return KNOWN_RESCUE_PARTNERS.parc
+  const resolvedLogo =
+    publicPhotoUrl(report.org_logo_r2_key) || knownMatch?.logoUrl || undefined
+
+  const cities = Array.isArray(report.org_service_cities)
+    ? report.org_service_cities.filter((c: unknown): c is string => typeof c === 'string' && c.trim().length > 0)
+    : []
+  const region =
+    cities.length > 0
+      ? cities.join(' · ')
+      : String(report.city || '').trim() || knownMatch?.region || ''
+
+  const description =
+    String(report.org_description || '').trim() || knownMatch?.description || ''
+  const facebookUrl =
+    String(report.org_facebook_url || '').trim() || knownMatch?.facebookUrl || undefined
+  const instagramUrl =
+    String(report.org_instagram_url || '').trim() ||
+    knownMatch?.instagramUrl ||
+    knownMatch?.socialUrl ||
+    undefined
+  const websiteUrl =
+    String(report.org_website_url || '').trim() || knownMatch?.websiteUrl || undefined
+  const socialUrl = instagramUrl || facebookUrl || websiteUrl
+
+  const fallbackInitials =
+    orgInitials ||
+    displayName
+      .split(/\s+/)
+      .map((w) => w[0] || '')
+      .join('')
+      .slice(0, 3)
+      .toUpperCase() ||
+    '?'
+
+  return {
+    id: orgId || knownMatch?.id || 'org',
+    name: displayName,
+    shortName: knownMatch?.shortName || orgInitials || displayName,
+    initials: fallbackInitials,
+    tag: knownMatch?.tag || 'Rescue Partner',
+    region,
+    logoUrl: resolvedLogo,
+    socialUrl,
+    facebookUrl,
+    instagramUrl,
+    websiteUrl,
+    description,
+    isGovernmentOrInstitutional: knownMatch?.isGovernmentOrInstitutional,
   }
-
-  return null
 }
 
 export interface TrackingNotice {

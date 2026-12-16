@@ -1071,12 +1071,64 @@ input#report-area::-webkit-calendar-picker-indicator {
 }
 
 /* Rescuing Partner Spotlight Card */
+.public-track__rescuer-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
 .public-track__rescuer-card {
   background: var(--color-white);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: var(--space-4) var(--space-5);
   box-shadow: 0 1px 2px rgba(26, 46, 34, 0.03);
+}
+
+.public-track__rescuer-logo--fallback {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-md);
+  background: var(--color-forest-soft);
+  color: var(--color-forest);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--text-base);
+  border: 1px solid color-mix(in srgb, var(--color-forest) 18%, var(--color-border));
+}
+
+.public-track__rescuer-socials {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.public-track__rescuer-social-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--color-forest-soft);
+  border: 1px solid color-mix(in srgb, var(--color-forest) 16%, var(--color-border));
+  color: var(--color-forest);
+  text-decoration: none;
+  transition: all var(--duration-fast, 150ms) var(--ease-out, ease-out);
+}
+
+.public-track__rescuer-social-btn:hover {
+  background: var(--color-forest);
+  border-color: var(--color-forest);
+  color: var(--color-white);
+  transform: translateY(-2px);
+}
+
+.public-track__rescuer-social-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-forest) 35%, transparent);
+  outline-offset: 2px;
 }
 
 .public-track__rescuer-content {
