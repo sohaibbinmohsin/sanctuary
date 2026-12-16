@@ -15,6 +15,7 @@ import {
   Scales,
   Skull,
   ShareNetwork,
+  FilePdf,
   LinkBreak,
 } from '@phosphor-icons/react'
 import { useDb } from '@/shared/hooks/useDb'
@@ -22,6 +23,7 @@ import { supabase } from '@/shared/lib/supabase'
 import { useCurrentMember } from '@/shared/hooks/useCurrentMember'
 import {
   getRescueReportById,
+  getPhotosForReport,
   updateReportStage,
   completeReportWithDisposition,
   updateReportLegalNotes,
@@ -29,6 +31,8 @@ import {
   createAnimalFromRescueReport,
   type RescueReport,
 } from '@/features/reports/domain/rescueReports'
+import { ensurePartnerLogoCached } from '@/features/settings/domain/partnerLogo'
+import { exportCasePdf } from '@/features/reports/domain/casePdf'
 import { updateReportInCache } from '@/features/reports/domain/reportsCache'
 import {
   getReportCompletionStatus,
@@ -61,6 +65,9 @@ export function ReportDetailScreen() {
   const [isLegalModalOpen, setIsLegalModalOpen] = useState(false)
   const [isLegalEditingOnly, setIsLegalEditingOnly] = useState(false)
   const [isDismissModalOpen, setIsDismissModalOpen] = useState(false)
+  const [pdfBusy, setPdfBusy] = useState(false)
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null)
+  const [pdfError, setPdfError] = useState<string | null>(null)
   const [isShareModalOpen, setIsShareModalOpen] = useState(false)
   const [shareLoading, setShareLoading] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
@@ -113,6 +120,106 @@ export function ReportDetailScreen() {
       setToast('Tracking link copied to clipboard')
     } else {
       setIsShareModalOpen(true)
+    }
+  }
+
+  async function handleExportPdf() {
+    if (!db || !report || !member || member.role !== 'admin') return
+    setIsDropdownOpen(false)
+    setPdfBusy(true)
+    setPdfError(null)
+    setPdfNotice(null)
+    try {
+      const photos = await getPhotosForReport(db, report.id)
+      const linkedIds = new Set<string>()
+      if (report.animal_id) linkedIds.add(report.animal_id)
+      if (report.group_breakdown) {
+        try {
+          const parsed = JSON.parse(report.group_breakdown)
+          if (Array.isArray(parsed)) {
+            for (const item of parsed) {
+              if (item && typeof item.animalId === 'string' && item.animalId) {
+                linkedIds.add(item.animalId)
+              }
+              if (item && Array.isArray(item.animalIds)) {
+                for (const aid of item.animalIds) {
+                  if (typeof aid === 'string' && aid) linkedIds.add(aid)
+                }
+              }
+            }
+          }
+        } catch {
+          // ignore non-JSON group_breakdown
+        }
+      }
+
+      const linkedAnimals: Array<{
+        shelter_code: string
+        name: string | null
+        species: string
+        status_label: string | null
+      }> = []
+      for (const aid of linkedIds) {
+        const row = await db.getOptional<{
+          shelter_code: string
+          name: string | null
+          species: string
+          status_label: string | null
+        }>(
+          `SELECT a.shelter_code, a.name, a.species, s.label as status_label
+           FROM animals a
+           LEFT JOIN animal_statuses s ON s.id = a.status_id
+           WHERE a.id = ?`,
+          [aid],
+        )
+        if (row) linkedAnimals.push(row)
+      }
+
+      let logoDataUrl: string | null = null
+      try {
+        let logoR2Key = member.orgLogoR2Key
+        if (!logoR2Key) {
+          const orgRow = await db.getOptional<{ logo_r2_key: string | null }>(
+            `SELECT logo_r2_key FROM organizations WHERE id = ?`,
+            [member.orgId],
+          )
+          logoR2Key = orgRow?.logo_r2_key ?? null
+        }
+        const logoBlob = await ensurePartnerLogoCached(member.orgId, logoR2Key)
+        if (logoBlob) {
+          logoDataUrl = await new Promise<string>((resolve, reject) => {
+            const r = new FileReader()
+            r.onload = () => resolve(String(r.result))
+            r.onerror = () => reject(r.error)
+            r.readAsDataURL(logoBlob)
+          })
+        }
+      } catch {
+        logoDataUrl = null
+      }
+      const { blob, filename, skippedPhotos } = await exportCasePdf({
+        report,
+        orgName: member.orgName,
+        orgInitials: member.orgInitials,
+        logoDataUrl,
+        linkedAnimals,
+        photos,
+      })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      a.click()
+      URL.revokeObjectURL(url)
+      if (skippedPhotos > 0) {
+        setPdfNotice(
+          `PDF exported (${skippedPhotos} photo(s) were unavailable offline and skipped).`,
+        )
+      }
+    } catch (err) {
+      setPdfError(err instanceof Error ? err.message : 'PDF export failed. Try again.')
+    } finally {
+      setPdfBusy(false)
     }
   }
 
@@ -415,6 +522,17 @@ export function ReportDetailScreen() {
                           : 'Share tracking link'}
                       </span>
                     </button>
+                    {member?.role === 'admin' && (
+                      <button
+                        type="button"
+                        className="dropdown-item"
+                        onClick={() => void handleExportPdf()}
+                        disabled={pdfBusy}
+                      >
+                        <FilePdf size={15} weight="bold" aria-hidden />
+                        <span>{pdfBusy ? 'Exporting PDF…' : 'Export PDF'}</span>
+                      </button>
+                    )}
                     {!isPublicReport && Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
                       <button
                         type="button"
@@ -504,6 +622,17 @@ export function ReportDetailScreen() {
                           : 'Share tracking link'}
                       </span>
                     </button>
+                    {member?.role === 'admin' && (
+                      <button
+                        type="button"
+                        className="dropdown-item"
+                        onClick={() => void handleExportPdf()}
+                        disabled={pdfBusy}
+                      >
+                        <FilePdf size={15} weight="bold" aria-hidden />
+                        <span>{pdfBusy ? 'Exporting PDF…' : 'Export PDF'}</span>
+                      </button>
+                    )}
                     {!isPublicReport && Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
                       <button
                         type="button"
@@ -604,6 +733,17 @@ export function ReportDetailScreen() {
                           : 'Share tracking link'}
                       </span>
                     </button>
+                    {member?.role === 'admin' && (
+                      <button
+                        type="button"
+                        className="dropdown-item"
+                        onClick={() => void handleExportPdf()}
+                        disabled={pdfBusy}
+                      >
+                        <FilePdf size={15} weight="bold" aria-hidden />
+                        <span>{pdfBusy ? 'Exporting PDF…' : 'Export PDF'}</span>
+                      </button>
+                    )}
                     {!isPublicReport && Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
                       <button
                         type="button"
@@ -723,6 +863,17 @@ export function ReportDetailScreen() {
                           : 'Share tracking link'}
                       </span>
                     </button>
+                    {member?.role === 'admin' && (
+                      <button
+                        type="button"
+                        className="dropdown-item"
+                        onClick={() => void handleExportPdf()}
+                        disabled={pdfBusy}
+                      >
+                        <FilePdf size={15} weight="bold" aria-hidden />
+                        <span>{pdfBusy ? 'Exporting PDF…' : 'Export PDF'}</span>
+                      </button>
+                    )}
                     {!isPublicReport && Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
                       <button
                         type="button"
@@ -861,6 +1012,17 @@ export function ReportDetailScreen() {
                           : 'Share tracking link'}
                       </span>
                     </button>
+                    {member?.role === 'admin' && (
+                      <button
+                        type="button"
+                        className="dropdown-item"
+                        onClick={() => void handleExportPdf()}
+                        disabled={pdfBusy}
+                      >
+                        <FilePdf size={15} weight="bold" aria-hidden />
+                        <span>{pdfBusy ? 'Exporting PDF…' : 'Export PDF'}</span>
+                      </button>
+                    )}
                     {!isPublicReport && Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
                       <button
                         type="button"
@@ -934,6 +1096,17 @@ export function ReportDetailScreen() {
                           : 'Share tracking link'}
                       </span>
                     </button>
+                    {member?.role === 'admin' && (
+                      <button
+                        type="button"
+                        className="dropdown-item"
+                        onClick={() => void handleExportPdf()}
+                        disabled={pdfBusy}
+                      >
+                        <FilePdf size={15} weight="bold" aria-hidden />
+                        <span>{pdfBusy ? 'Exporting PDF…' : 'Export PDF'}</span>
+                      </button>
+                    )}
                     {!isPublicReport && Boolean((report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable) && (
                       <button
                         type="button"
@@ -967,6 +1140,16 @@ export function ReportDetailScreen() {
           <h1 className="case-hero-id">{report.report_number}</h1>
           <span className={statusBadgeClass}>{statusBadgeLabel}</span>
         </div>
+        {pdfNotice ? (
+          <p className="field__hint" style={{ marginTop: '-0.5rem', marginBottom: '0.75rem' }}>
+            {pdfNotice}
+          </p>
+        ) : null}
+        {pdfError ? (
+          <p className="form-error" role="alert" style={{ marginTop: '-0.5rem', marginBottom: '0.75rem' }}>
+            {pdfError}
+          </p>
+        ) : null}
 
         {isShareModalOpen ? (
           <div

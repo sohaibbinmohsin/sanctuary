@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useCallback, useDeferredValue, useRef } from 'react'
-import { Plus, MagnifyingGlass, X, MegaphoneSimple } from '@phosphor-icons/react'
+import { Plus, MagnifyingGlass, X, MegaphoneSimple, DownloadSimple } from '@phosphor-icons/react'
 import { useDb } from '@/shared/hooks/useDb'
 import { useCurrentMember } from '@/shared/hooks/useCurrentMember'
 import { PageHeader } from '@/shared/ui/PageHeader'
@@ -7,6 +7,11 @@ import { Button } from '@/shared/ui/Button'
 import { EmptyState } from '@/shared/ui/EmptyState'
 import { useIncrementalList } from '@/shared/hooks/useIncrementalList'
 import { LoadMoreSentinel } from '@/shared/ui/LoadMoreSentinel'
+import {
+  buildReportWorkbook,
+  type LinkedAnimalExcelRow,
+  type LinkedTreatmentExcelRow,
+} from '@/shared/lib/export/reportWorkbook'
 import {
   getRescueReports,
   getRescueOperationsSummary,
@@ -79,6 +84,8 @@ export function ReportsListScreen() {
   const [searchQuery, setSearchQuery] = useState(() => initialCache?.searchQuery ?? '')
   const deferredQuery = useDeferredValue(searchQuery)
   const [loading, setLoading] = useState(() => !initialCache || initialCache.reports.length === 0)
+  const [exportBusy, setExportBusy] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
   const scrollRestoredRef = useRef(false)
   const defaultSelectedRef = useRef(Boolean(initialCache))
   const displayLimitRef = useRef(initialCache?.displayLimit ?? PAGE_BATCH_SIZE)
@@ -402,6 +409,167 @@ export function ReportsListScreen() {
 
   const hasSearchOrFilter = Boolean(searchQuery.trim() || activeFilter !== 'all')
 
+  const handleExportExcel = useCallback(async () => {
+    if (!db || !member || member.role !== 'admin') return
+    setExportBusy(true)
+    setExportError(null)
+    try {
+      const reportPhotos = await db.getAll<{ report_id: string }>(
+        `SELECT report_id FROM report_photos WHERE org_id = ?`,
+        [member.orgId],
+      )
+      const photoCountByReport = new Map<string, number>()
+      for (const p of reportPhotos) {
+        photoCountByReport.set(p.report_id, (photoCountByReport.get(p.report_id) ?? 0) + 1)
+      }
+
+      const animals = await db.getAll<{
+        id: string
+        shelter_code: string
+        name: string | null
+        species: string
+        sex: string | null
+        status_label: string | null
+        intake_date: string | null
+        notes: string | null
+      }>(
+        `SELECT a.id, a.shelter_code, a.name, a.species, a.sex, s.label as status_label, a.intake_date, a.notes
+         FROM animals a
+         LEFT JOIN animal_statuses s ON s.id = a.status_id
+         WHERE a.org_id = ?`,
+        [member.orgId],
+      )
+      const animalById = new Map(animals.map((a) => [a.id, a]))
+
+      const treatments = await db.getAll<{
+        animal_id: string | null
+        treated_at: string
+        treatment_type: string
+        notes: string | null
+      }>(
+        `SELECT animal_id, treated_at, treatment_type, notes FROM treatments WHERE org_id = ?`,
+        [member.orgId],
+      )
+
+      const linkedAnimals: LinkedAnimalExcelRow[] = []
+      const linkedTreatments: LinkedTreatmentExcelRow[] = []
+
+      const reportRows = filteredReports.map((r) => {
+        const linkedIds = new Set<string>()
+        if (r.animal_id) linkedIds.add(r.animal_id)
+        if (r.group_breakdown) {
+          try {
+            const parsed = JSON.parse(r.group_breakdown)
+            if (Array.isArray(parsed)) {
+              for (const item of parsed) {
+                if (item && typeof item.animalId === 'string' && item.animalId) {
+                  linkedIds.add(item.animalId)
+                }
+                if (item && Array.isArray(item.animalIds)) {
+                  for (const id of item.animalIds) {
+                    if (typeof id === 'string' && id) linkedIds.add(id)
+                  }
+                }
+              }
+            }
+          } catch {
+            // ignore non-JSON group_breakdown
+          }
+        }
+
+        const linkedCodes: string[] = []
+        for (const aid of linkedIds) {
+          const linkedAnimal = animalById.get(aid)
+          if (linkedAnimal) {
+            linkedCodes.push(linkedAnimal.shelter_code)
+            linkedAnimals.push({
+              report_number: r.report_number ?? '',
+              shelter_code: linkedAnimal.shelter_code,
+              name: linkedAnimal.name,
+              species: linkedAnimal.species,
+              sex: linkedAnimal.sex,
+              status: linkedAnimal.status_label,
+              intake_date: linkedAnimal.intake_date,
+              notes: linkedAnimal.notes,
+            })
+            for (const t of treatments) {
+              if (t.animal_id === linkedAnimal.id) {
+                linkedTreatments.push({
+                  report_number: r.report_number ?? '',
+                  shelter_code: linkedAnimal.shelter_code,
+                  treated_at: t.treated_at,
+                  treatment_type: t.treatment_type,
+                  notes: t.notes,
+                })
+              }
+            }
+          }
+        }
+        return {
+          report_number: r.report_number ?? '',
+          status: r.status ?? '',
+          category: r.category,
+          species: r.species,
+          life_stage: r.life_stage,
+          animal_count: r.animal_count,
+          group_breakdown: r.group_breakdown,
+          chief_complaint: r.chief_complaint,
+          intake_source: r.intake_source,
+          transport_type: r.transport_type,
+          disposition_type: r.disposition_type,
+          location_area: r.location_area,
+          location_landmark: r.location_landmark,
+          city: r.city,
+          latitude: r.latitude,
+          longitude: r.longitude,
+          reporter_name: r.reporter_name,
+          reporter_phone: r.reporter_phone,
+          reporter_cnic: r.reporter_cnic,
+          legal_notes: r.legal_notes,
+          dismissal_reason: r.dismissal_reason,
+          stage_logged_at: r.stage_logged_at,
+          stage_accepted_at: r.stage_accepted_at,
+          stage_dispatched_at: r.stage_dispatched_at,
+          stage_attended_at: r.stage_attended_at,
+          linked_animal_codes: linkedCodes.join(', '),
+          photo_count: photoCountByReport.get(r.id) ?? 0,
+          archived: r.archived ?? 0,
+          created_at: r.created_at,
+          updated_at: r.updated_at,
+        }
+      })
+
+      const filterDesc = [
+        `Tab: ${activeFilter}`,
+        searchQuery.trim() ? `Search: "${searchQuery.trim()}"` : null,
+      ]
+        .filter(Boolean)
+        .join(' | ')
+
+      const nowIso = new Date().toISOString()
+      const blob = await buildReportWorkbook({
+        orgName: member.orgName,
+        exportedBy: member.userId ?? 'admin',
+        exportedAt: nowIso,
+        filtersSummary: filterDesc,
+        reports: reportRows,
+        linkedAnimals,
+        treatments: linkedTreatments,
+      })
+
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `sanctuary-reports-${nowIso.slice(0, 10)}.xlsx`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Excel export failed. Try again.')
+    } finally {
+      setExportBusy(false)
+    }
+  }, [db, member, filteredReports, activeFilter, searchQuery])
+
   const subtitle = !member?.orgName
     ? loading
       ? 'Loading reports…'
@@ -417,14 +585,32 @@ export function ReportsListScreen() {
         subtitle={subtitle}
         actions={
           loading || filteredReports.length > 0 ? (
-            <Button to="/reports/new" variant="accent">
-              <Plus size={18} weight="bold" />
-              <span>Log report</span>
-            </Button>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {member?.role === 'admin' ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={exportBusy}
+                  onClick={() => void handleExportExcel()}
+                >
+                  <DownloadSimple size={18} weight="bold" />
+                  <span>{exportBusy ? 'Exporting…' : 'Export Excel'}</span>
+                </Button>
+              ) : null}
+              <Button to="/reports/new" variant="accent">
+                <Plus size={18} weight="bold" />
+                <span>Log report</span>
+              </Button>
+            </div>
           ) : undefined
         }
       />
 
+      {exportError ? (
+        <p className="form-error" role="alert" style={{ marginBottom: '0.75rem' }}>
+          {exportError}
+        </p>
+      ) : null}
       <div className="reports-search-bar-wrap" style={{ marginBottom: '0.75rem' }}>
         <div className="filter-bar__search">
           <MagnifyingGlass size={18} weight="bold" aria-hidden />

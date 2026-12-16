@@ -182,7 +182,7 @@ export function ReportTimelineCard({ report, outcomeStatus }: ReportTimelineCard
             <span className="report-card__id-title">{report.report_number}</span>
             <span className="case-species-tag">{speciesDisplay}</span>
           </div>
-          <div className="report-card__complaint" title={report.chief_complaint ?? undefined}>
+          <div className="report-card__complaint" dir="auto" title={report.chief_complaint ?? undefined}>
             {report.chief_complaint}
           </div>
         </div>

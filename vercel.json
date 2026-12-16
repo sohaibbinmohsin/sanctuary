@@ -21,6 +21,6 @@
   "rewrites": [
     { "source": "/report", "destination": "/api/seo-meta?route=report" },
     { "source": "/report/track/(.*)", "destination": "/api/seo-meta?route=track&case=$1" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

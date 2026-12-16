@@ -27,13 +27,6 @@ import {
 } from '@/features/ledger/domain/ledger'
 import type { LedgerCategoryRecord } from '@/features/sync/powersync/schema'
 import { useCurrentMember } from '@/shared/hooks/useCurrentMember'
-import { animalsToCsv, ledgerToCsv, treatmentsToCsv } from '@/shared/lib/export/csv'
-import { buildExportZip } from '@/shared/lib/export/zipImages'
-import {
-  getLocalPhoto,
-  listPhotosForAnimal,
-} from '@/features/photos/domain/photos'
-import { publicPhotoUrl } from '@/shared/lib/r2/upload'
 import {
   clearPartnerLogo,
   ensurePartnerLogoCached,
@@ -77,8 +70,6 @@ export function SettingsScreen() {
   const [newCategory, setNewCategory] = useState('')
   const [newCategoryDirection, setNewCategoryDirection] =
     useState<LedgerDirection>('out')
-  const [exportBusy, setExportBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
   const [statusError, setStatusError] = useState<string | null>(null)
   const [categoryError, setCategoryError] = useState<string | null>(null)
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
@@ -414,124 +405,6 @@ export function SettingsScreen() {
       setCategoryError(
         err instanceof Error ? err.message : 'Could not add category.',
       )
-    }
-  }
-
-  async function exportData() {
-    if (!db || !member) return
-    setExportBusy(true)
-    setMessage(null)
-    try {
-      const animals = await db.getAll<{
-        id: string
-        shelter_code: string
-        name: string | null
-        species: string
-        sex: string | null
-        markings: string | null
-        intake_date: string
-        notes: string | null
-        status_label: string | null
-      }>(
-        `SELECT a.*, s.label as status_label
-         FROM animals a
-         LEFT JOIN animal_statuses s ON s.id = a.status_id
-         WHERE a.org_id = ?`,
-        [member.orgId],
-      )
-
-      const treatments = await db.getAll<{
-        shelter_code: string | null
-        treated_at: string
-        treatment_type: string
-        notes: string | null
-      }>(
-        `SELECT a.shelter_code, t.treated_at, t.treatment_type, t.notes
-         FROM treatments t
-         LEFT JOIN animals a ON a.id = t.animal_id
-         WHERE t.org_id = ?`,
-        [member.orgId],
-      )
-
-      const ledger = await db.getAll<{
-        entry_date: string
-        direction: string
-        category: string | null
-        amount_cents: number
-        currency: string | null
-        notes: string | null
-        shelter_code: string | null
-      }>(
-        `SELECT e.entry_date, e.direction, c.label as category, e.amount_cents, e.currency, e.notes, a.shelter_code
-         FROM ledger_entries e
-         LEFT JOIN ledger_categories c ON c.id = e.category_id
-         LEFT JOIN animals a ON a.id = e.animal_id
-         WHERE e.org_id = ?`,
-        [member.orgId],
-      )
-
-      const images: { name: string; blob: Blob }[] = []
-      for (const animal of animals) {
-        const photos = await listPhotosForAnimal(db, animal.id)
-        for (const photo of photos) {
-          let blob = await getLocalPhoto(photo.id)
-          if (!blob && photo.r2_key) {
-            const url = publicPhotoUrl(photo.r2_key)
-            if (url) {
-              try {
-                const res = await fetch(url)
-                if (res.ok) blob = await res.blob()
-              } catch (err) {
-                console.warn('Skip missing image', photo.id, err)
-              }
-            }
-          }
-          if (blob) {
-            images.push({
-              name: `${animal.shelter_code}-${photo.id}.jpg`,
-              blob,
-            })
-          } else {
-            console.warn('Skip missing image', photo.id)
-          }
-        }
-      }
-
-      const zip = await buildExportZip({
-        csvFiles: [
-          {
-            name: 'animals.csv',
-            content: animalsToCsv(
-              animals.map((a) => ({
-                shelter_code: a.shelter_code,
-                name: a.name,
-                species: a.species,
-                sex: a.sex,
-                markings: a.markings,
-                status: a.status_label,
-                intake_date: a.intake_date,
-                notes: a.notes,
-              })),
-            ),
-          },
-          { name: 'treatments.csv', content: treatmentsToCsv(treatments) },
-          { name: 'ledger.csv', content: ledgerToCsv(ledger) },
-        ],
-        images,
-      })
-
-      const date = new Date().toISOString().slice(0, 10)
-      const url = URL.createObjectURL(zip)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `sanctuary-export-${date}.zip`
-      a.click()
-      URL.revokeObjectURL(url)
-      setMessage('Your records downloaded.')
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Download failed. Try again.')
-    } finally {
-      setExportBusy(false)
     }
   }
 
@@ -1181,21 +1054,18 @@ export function SettingsScreen() {
           )
         : null}
 
-      <div className="panel stack" style={{ marginTop: '1.25rem' }}>
-        <p className="section-label">Your data</p>
-        <p className="muted" style={{ margin: 0 }}>
-          Download a zip of animal records, care notes, ledger entries, and photos.
-        </p>
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={exportBusy || !member}
-          onClick={() => void exportData()}
-        >
-          {exportBusy ? 'Preparing download…' : 'Download my records'}
-        </Button>
-        {message ? <p className="muted">{message}</p> : null}
-      </div>
+      {member?.role === 'admin' ? (
+        <div className="panel stack" style={{ marginTop: '1.25rem' }}>
+          <p className="section-label">Data controls</p>
+          <p className="muted" style={{ margin: 0 }}>
+            Export full archives or filtered rescue reports, animal records, and
+            photos.
+          </p>
+          <Button to="/settings/data" variant="secondary">
+            Open data controls
+          </Button>
+        </div>
+      ) : null}
 
       <div className="panel stack" style={{ marginTop: '1.25rem' }}>
         <div className="section-copy">
