@@ -15,12 +15,14 @@ import {
   Scales,
   Skull,
   ShareNetwork,
+  FilePdf,
 } from '@phosphor-icons/react'
 import { useDb } from '@/shared/hooks/useDb'
 import { supabase } from '@/shared/lib/supabase'
 import { useCurrentMember } from '@/shared/hooks/useCurrentMember'
 import {
   getRescueReportById,
+  getPhotosForReport,
   updateReportStage,
   completeReportWithDisposition,
   updateReportLegalNotes,
@@ -28,6 +30,8 @@ import {
   createAnimalFromRescueReport,
   type RescueReport,
 } from '@/features/reports/domain/rescueReports'
+import { getLocalPartnerLogo } from '@/features/settings/domain/partnerLogo'
+import { exportCasePdf } from '@/features/reports/domain/casePdf'
 import { updateReportInCache } from '@/features/reports/domain/reportsCache'
 import {
   getReportCompletionStatus,
@@ -54,6 +58,7 @@ export function ReportDetailScreen() {
   const [isLegalModalOpen, setIsLegalModalOpen] = useState(false)
   const [isLegalEditingOnly, setIsLegalEditingOnly] = useState(false)
   const [isDismissModalOpen, setIsDismissModalOpen] = useState(false)
+  const [pdfBusy, setPdfBusy] = useState(false)
   const [isShareModalOpen, setIsShareModalOpen] = useState(false)
   const [shareLoading, setShareLoading] = useState(false)
   const [sharedTrackUrl, setSharedTrackUrl] = useState<string | null>(null)
@@ -760,6 +765,66 @@ export function ReportDetailScreen() {
             <ShareNetwork size={14} weight="bold" aria-hidden />
             <span>Share tracking link</span>
           </button>
+          {member?.role === 'admin' ? (
+            <button
+              type="button"
+              className="quick-call-mini-btn"
+              disabled={pdfBusy}
+              onClick={async () => {
+                if (!db || !report || !member) return
+                setPdfBusy(true)
+                try {
+                  const photos = await getPhotosForReport(db, report.id)
+                  const linkedAnimal = report.animal_id
+                    ? await db.getOptional<{
+                        shelter_code: string
+                        name: string | null
+                        species: string
+                        status_label: string | null
+                      }>(
+                        `SELECT a.shelter_code, a.name, a.species, s.label as status_label
+                         FROM animals a
+                         LEFT JOIN animal_statuses s ON s.id = a.status_id
+                         WHERE a.id = ?`,
+                        [report.animal_id],
+                      )
+                    : null
+                  let logoDataUrl: string | null = null
+                  try {
+                    const logoBlob = await getLocalPartnerLogo(member.orgId)
+                    if (logoBlob) {
+                      logoDataUrl = await new Promise<string>((resolve, reject) => {
+                        const r = new FileReader()
+                        r.onload = () => resolve(String(r.result))
+                        r.onerror = () => reject(r.error)
+                        r.readAsDataURL(logoBlob)
+                      })
+                    }
+                  } catch {
+                    logoDataUrl = null
+                  }
+                  const { blob, filename } = await exportCasePdf({
+                    report,
+                    orgName: member.orgName,
+                    logoDataUrl,
+                    linkedAnimal,
+                    photos,
+                  })
+                  const url = URL.createObjectURL(blob)
+                  const a = document.createElement('a')
+                  a.href = url
+                  a.download = filename
+                  a.click()
+                  URL.revokeObjectURL(url)
+                } finally {
+                  setPdfBusy(false)
+                }
+              }}
+            >
+              <FilePdf size={14} weight="bold" aria-hidden />
+              <span>{pdfBusy ? 'Exporting PDF…' : 'Export PDF'}</span>
+            </button>
+          ) : null}
         </div>
         {sharedTrackUrl ? (
           <p className="field__hint" style={{ marginTop: '-0.5rem', marginBottom: '0.75rem' }}>

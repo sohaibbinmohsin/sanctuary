@@ -84,6 +84,8 @@ const sampleReport: RescueReport = {
   animal_count: 1,
   group_breakdown: null,
   archived: 0,
+  is_public_broadcast: 0,
+  is_public_trackable: 0,
   created_at: '2026-12-16T08:00:00Z',
   updated_at: '2026-12-16T08:00:00Z',
 }

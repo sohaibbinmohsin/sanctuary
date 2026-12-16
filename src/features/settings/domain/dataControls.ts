@@ -1,4 +1,4 @@
-import type { AbstractPowerSyncDatabase } from '@powersync/common'
+import type { SanctuaryDb } from '@/shared/lib/db'
 import {
   animalsToCsv,
   treatmentsToCsv,
@@ -159,7 +159,7 @@ export function formatFiltersSummary(options: DataControlsExportOptions): string
 }
 
 export async function runDataControlsExport(
-  db: AbstractPowerSyncDatabase,
+  db: SanctuaryDb,
   orgContext: DataControlsOrgContext,
   options: DataControlsExportOptions,
   onProgress?: (progress: DataControlsExportProgress) => void,

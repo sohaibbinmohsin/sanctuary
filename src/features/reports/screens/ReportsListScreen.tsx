@@ -413,7 +413,7 @@ export function ReportsListScreen() {
         const linkedAnimal = r.animal_id ? animalById.get(r.animal_id) : undefined
         if (linkedAnimal) {
           linkedAnimals.push({
-            report_number: r.report_number,
+            report_number: r.report_number ?? '',
             shelter_code: linkedAnimal.shelter_code,
             name: linkedAnimal.name,
             species: linkedAnimal.species,
@@ -425,7 +425,7 @@ export function ReportsListScreen() {
           for (const t of treatments) {
             if (t.animal_id === linkedAnimal.id) {
               linkedTreatments.push({
-                report_number: r.report_number,
+                report_number: r.report_number ?? '',
                 shelter_code: linkedAnimal.shelter_code,
                 treated_at: t.treated_at,
                 treatment_type: t.treatment_type,
@@ -435,8 +435,8 @@ export function ReportsListScreen() {
           }
         }
         return {
-          report_number: r.report_number,
-          status: r.status,
+          report_number: r.report_number ?? '',
+          status: r.status ?? '',
           category: r.category,
           species: r.species,
           life_stage: r.life_stage,

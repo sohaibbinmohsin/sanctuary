@@ -27,7 +27,6 @@ import {
 } from '@/features/ledger/domain/ledger'
 import type { LedgerCategoryRecord } from '@/features/sync/powersync/schema'
 import { useCurrentMember } from '@/shared/hooks/useCurrentMember'
-import { publicPhotoUrl } from '@/shared/lib/r2/upload'
 import {
   clearPartnerLogo,
   ensurePartnerLogoCached,

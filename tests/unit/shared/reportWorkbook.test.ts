@@ -94,7 +94,7 @@ describe('buildReportWorkbook', () => {
     expect(summaryText).toContain('All non-archived reports')
 
     const reportsSheet = wb.getWorksheet('Rescue Reports')!
-    expect(reportsSheet.views[0]?.ySplit).toBe(1)
+    expect((reportsSheet.views[0] as { ySplit?: number })?.ySplit).toBe(1)
     const headerRow = reportsSheet.getRow(1).values as Array<string | undefined>
     expect(headerRow).toContain('reporter_phone')
     expect(headerRow).toContain('reporter_cnic')
