@@ -35,6 +35,7 @@ import { ReportDetailScreen } from '@/features/reports/screens/ReportDetailScree
 import { ReportAnimalsScreen } from '@/features/reports/screens/ReportAnimalsScreen'
 import { ChecklistScreen } from '@/features/checklist/screens/ChecklistScreen'
 import { SettingsScreen } from '@/features/settings/screens/SettingsScreen'
+import { DataControlsScreen } from '@/features/settings/screens/DataControlsScreen'
 import { UploadsScreen } from '@/features/uploads/screens/UploadsScreen'
 import { useOrgLogo } from '@/shared/hooks/useOrgLogo'
 import { SanctuaryLogo } from '@/shared/ui/SanctuaryLogo'
@@ -482,6 +483,7 @@ function AppShellContent() {
             <Route path="/dashboard" element={<DashboardScreen />} />
             <Route path="/uploads" element={<UploadsScreen />} />
             <Route path="/settings" element={<SettingsScreen />} />
+            <Route path="/settings/data" element={<DataControlsScreen />} />
             <Route
               path="/onboarding"
               element={

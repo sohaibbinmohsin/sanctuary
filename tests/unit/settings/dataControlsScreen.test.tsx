@@ -1,0 +1,133 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { DataControlsScreen } from '@/features/settings/screens/DataControlsScreen'
+import { SettingsScreen } from '@/features/settings/screens/SettingsScreen'
+
+const mockMember = vi.fn()
+const mockRunExport = vi.fn()
+
+vi.mock('@/shared/hooks/useCurrentMember', () => ({
+  useCurrentMember: () => ({ member: mockMember(), loading: false }),
+}))
+
+vi.mock('@/shared/hooks/useDb', () => ({
+  useDb: () => ({
+    getAll: vi.fn(async () => []),
+    getOptional: vi.fn(async () => null),
+  }),
+}))
+
+vi.mock('@powersync/react', () => ({
+  useQuery: () => ({ data: [], isLoading: false }),
+}))
+
+vi.mock('@/features/settings/domain/dataControls', () => ({
+  runDataControlsExport: (...args: unknown[]) => mockRunExport(...args),
+}))
+
+describe('DataControlsScreen & SettingsScreen Data Controls link', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockMember.mockReturnValue({
+      orgId: 'org-1',
+      orgName: 'PARC Lahore',
+      role: 'admin',
+      orgCurrency: 'PKR',
+      orgInitials: 'PL',
+      hasModule: () => true,
+      enabledModules: new Set(['animals', 'ledger', 'reports', 'checklist']),
+    })
+  })
+
+  it('shows admin-only notice for non-admin users on DataControlsScreen', () => {
+    mockMember.mockReturnValue({
+      orgId: 'org-1',
+      orgName: 'PARC Lahore',
+      role: 'staff',
+      orgCurrency: 'PKR',
+      orgInitials: 'PL',
+      hasModule: () => true,
+      enabledModules: new Set(['animals', 'ledger', 'reports', 'checklist']),
+    })
+
+    render(
+      <MemoryRouter>
+        <DataControlsScreen />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText(/admin/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /export/i })).not.toBeInTheDocument()
+  })
+
+  it('renders export builder controls, conditional status filters, and triggers export for admin', async () => {
+    mockRunExport.mockImplementation(async (_db, _ctx, _opts, onProgress) => {
+      onProgress?.({ phase: 'Fetching media 1 / 2…', done: 1, total: 2 })
+      return {
+        blob: new Blob(['zip']),
+        filename: 'sanctuary-data-2026-12-16.zip',
+        skippedMedia: [],
+        counts: { reports: 3 },
+      }
+    })
+
+    const createObjUrl = vi.fn(() => 'blob:mock')
+    const revokeObjUrl = vi.fn()
+    globalThis.URL.createObjectURL = createObjUrl
+    globalThis.URL.revokeObjectURL = revokeObjUrl
+
+    render(
+      <MemoryRouter>
+        <DataControlsScreen />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByLabelText(/Rescue Reports/i)).toBeChecked()
+    expect(screen.getByLabelText(/^Animals/i)).toBeChecked()
+    expect(screen.getByLabelText(/Report status/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Animal status/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Include archived/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Include photos/i)).toBeInTheDocument()
+
+    // Unchecking Animals hides Animal status filter
+    fireEvent.click(screen.getByLabelText(/^Animals/i))
+    expect(screen.queryByLabelText(/Animal status/i)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Export archive/i }))
+
+    await waitFor(() => {
+      expect(mockRunExport).toHaveBeenCalledTimes(1)
+      expect(screen.getByText(/Export complete/i)).toBeInTheDocument()
+    })
+  })
+
+  it('replaces Download my records in SettingsScreen with Data controls link for admins and hides for staff', () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <SettingsScreen />
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByText(/Download my records/i)).not.toBeInTheDocument()
+    const link = screen.getByRole('link', { name: /Open data controls/i })
+    expect(link).toHaveAttribute('href', '/settings/data')
+
+    mockMember.mockReturnValue({
+      orgId: 'org-1',
+      orgName: 'PARC Lahore',
+      role: 'staff',
+      orgCurrency: 'PKR',
+      orgInitials: 'PL',
+      hasModule: () => true,
+      enabledModules: new Set(['animals', 'ledger', 'reports', 'checklist']),
+    })
+
+    rerender(
+      <MemoryRouter>
+        <SettingsScreen />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('link', { name: /Open data controls/i })).not.toBeInTheDocument()
+  })
+})
