@@ -301,6 +301,15 @@ export function getTrackingNotice(report?: Record<string, any> | null): Tracking
     }
   }
 
+  if (status === 'dispatched' && String(report.transport_type || '').toLowerCase() === 'reporter') {
+    return {
+      type: 'active',
+      headline: 'Reporter arranging transport',
+      body: 'You are arranging transport to bring this animal to the rescue center. Thank you for stepping up to help.',
+      subtext: 'Please keep your phone accessible and let the rescue team know once you are on your way.',
+    }
+  }
+
   if (status === 'dispatched' || status === 'attended') {
     return {
       type: 'active',

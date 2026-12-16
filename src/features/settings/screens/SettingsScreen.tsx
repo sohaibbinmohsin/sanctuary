@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { FacebookLogo, InstagramLogo, Globe } from '@phosphor-icons/react'
 import { useQuery } from '@powersync/react'
 import { useDb } from '@/shared/hooks/useDb'
 import {
@@ -685,7 +686,7 @@ export function SettingsScreen() {
             {logoError ? <p className="form-error">{logoError}</p> : null}
           </>
         ) : (
-          <div className="stack" style={{ gap: '0.65rem' }}>
+          <div className="settings-identity__profile">
             <div className="settings-identity">
               {logoUrl ? (
                 <img
@@ -714,25 +715,44 @@ export function SettingsScreen() {
               </div>
             </div>
             {savedDescription ? (
-              <p className="muted" style={{ margin: 0, fontSize: '0.9rem' }}>
-                {savedDescription}
-              </p>
+              <p className="settings-identity__desc">{savedDescription}</p>
             ) : null}
             {savedFacebookUrl || savedInstagramUrl || savedWebsiteUrl ? (
-              <div className="row" style={{ gap: '1rem', flexWrap: 'wrap', fontSize: '0.85rem' }}>
+              <div className="settings-social-links" aria-label="Organization links">
                 {savedFacebookUrl ? (
-                  <a href={savedFacebookUrl} target="_blank" rel="noopener noreferrer">
-                    Facebook
+                  <a
+                    href={savedFacebookUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="settings-social-btn"
+                    aria-label="Facebook"
+                    title="Facebook"
+                  >
+                    <FacebookLogo size={18} weight="fill" aria-hidden />
                   </a>
                 ) : null}
                 {savedInstagramUrl ? (
-                  <a href={savedInstagramUrl} target="_blank" rel="noopener noreferrer">
-                    Instagram
+                  <a
+                    href={savedInstagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="settings-social-btn"
+                    aria-label="Instagram"
+                    title="Instagram"
+                  >
+                    <InstagramLogo size={18} weight="fill" aria-hidden />
                   </a>
                 ) : null}
                 {savedWebsiteUrl ? (
-                  <a href={savedWebsiteUrl} target="_blank" rel="noopener noreferrer">
-                    Website
+                  <a
+                    href={savedWebsiteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="settings-social-btn"
+                    aria-label="Website"
+                    title="Website"
+                  >
+                    <Globe size={18} weight="bold" aria-hidden />
                   </a>
                 ) : null}
               </div>
