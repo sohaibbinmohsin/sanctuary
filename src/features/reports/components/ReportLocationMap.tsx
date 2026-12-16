@@ -23,6 +23,8 @@ export function ReportLocationMap({
   onMapClick,
 }: ReportLocationMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const onMapClickRef = useRef(onMapClick)
+  onMapClickRef.current = onMapClick
 
   useEffect(() => {
     if (typeof window === 'undefined' || !containerRef.current) return
@@ -99,11 +101,9 @@ export function ReportLocationMap({
         })
       }
 
-      if (onMapClick) {
-        map.on('click', () => {
-          onMapClick()
-        })
-      }
+      map.on('click', () => {
+        onMapClickRef.current?.()
+      })
 
       // Ensure proper tile rendering after container layout
       setTimeout(() => {
@@ -122,7 +122,7 @@ export function ReportLocationMap({
         mapInstance = null
       }
     }
-  }, [latitude, longitude, landmark, areaName, isCentroid, interactive, onMapClick])
+  }, [latitude, longitude, landmark, areaName, isCentroid, interactive])
 
   return (
     <div
@@ -131,7 +131,7 @@ export function ReportLocationMap({
       data-testid="location-map-canvas"
       aria-label="Rescue location map"
       role="region"
-      onClick={onMapClick}
+      onClick={() => onMapClickRef.current?.()}
     />
   )
 }

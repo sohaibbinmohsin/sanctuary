@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
 
     const formattedCnic = `${cnicDigits.slice(0, 5)}-${cnicDigits.slice(5, 12)}-${cnicDigits.slice(12)}`
     const category = body.category === 'cruelty' ? 'cruelty' : 'emergency'
-    const species = (body.species ?? '').trim() || 'Rescue Animal'
+    const species = (body.species ?? '').trim() || 'Unspecified'
     const chiefComplaint =
       (body.chiefComplaint ?? '').trim() ||
       (category === 'cruelty'

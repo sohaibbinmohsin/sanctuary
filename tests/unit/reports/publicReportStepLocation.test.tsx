@@ -226,11 +226,16 @@ describe('PublicReportStepLocation', () => {
     fireEvent.click(gpsBtn)
 
     await waitFor(() => {
-      expect(onUpdate).toHaveBeenCalledWith({
-        latitude: 31.5204,
-        longitude: 74.3587,
-        locationArea: 'Current location',
-      })
+      expect(onUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          latitude: 31.5204,
+          longitude: 74.3587,
+          city: 'Lahore',
+          locationArea: expect.any(String),
+        }),
+      )
+      const call = onUpdate.mock.calls[0][0]
+      expect(call.locationArea).not.toBe('Current location')
     })
   })
 
@@ -335,10 +340,14 @@ describe('PublicReportStepLocation', () => {
     fireEvent.change(fileInput, { target: { files: [mockFileWithExif] } })
 
     await waitFor(() => {
-      expect(onUpdate).toHaveBeenCalledWith({
-        latitude: 31.4700,
-        longitude: 74.4100,
-      })
+      expect(onUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          latitude: 31.4700,
+          longitude: 74.4100,
+          city: 'Lahore',
+          locationArea: expect.any(String),
+        }),
+      )
     })
   })
 

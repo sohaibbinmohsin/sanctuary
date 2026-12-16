@@ -512,7 +512,11 @@ export function ReportDetailScreen() {
                       onClick={handleShareTrackingLink}
                     >
                       <ShareNetwork size={15} weight="bold" aria-hidden />
-                      <span>Share tracking link</span>
+                      <span>
+                        {(report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable
+                          ? 'Copy tracking link'
+                          : 'Share tracking link'}
+                      </span>
                     </button>
                     {member?.role === 'admin' && (
                       <button
@@ -608,7 +612,11 @@ export function ReportDetailScreen() {
                       onClick={handleShareTrackingLink}
                     >
                       <ShareNetwork size={15} weight="bold" aria-hidden />
-                      <span>Share tracking link</span>
+                      <span>
+                        {(report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable
+                          ? 'Copy tracking link'
+                          : 'Share tracking link'}
+                      </span>
                     </button>
                     {member?.role === 'admin' && (
                       <button
@@ -715,7 +723,11 @@ export function ReportDetailScreen() {
                       onClick={handleShareTrackingLink}
                     >
                       <ShareNetwork size={15} weight="bold" aria-hidden />
-                      <span>Share tracking link</span>
+                      <span>
+                        {(report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable
+                          ? 'Copy tracking link'
+                          : 'Share tracking link'}
+                      </span>
                     </button>
                     {member?.role === 'admin' && (
                       <button
@@ -841,7 +853,11 @@ export function ReportDetailScreen() {
                       onClick={handleShareTrackingLink}
                     >
                       <ShareNetwork size={15} weight="bold" aria-hidden />
-                      <span>Share tracking link</span>
+                      <span>
+                        {(report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable
+                          ? 'Copy tracking link'
+                          : 'Share tracking link'}
+                      </span>
                     </button>
                     {member?.role === 'admin' && (
                       <button
@@ -986,7 +1002,11 @@ export function ReportDetailScreen() {
                       onClick={handleShareTrackingLink}
                     >
                       <ShareNetwork size={15} weight="bold" aria-hidden />
-                      <span>Share tracking link</span>
+                      <span>
+                        {(report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable
+                          ? 'Copy tracking link'
+                          : 'Share tracking link'}
+                      </span>
                     </button>
                     {member?.role === 'admin' && (
                       <button
@@ -1066,7 +1086,11 @@ export function ReportDetailScreen() {
                       onClick={handleShareTrackingLink}
                     >
                       <ShareNetwork size={15} weight="bold" aria-hidden />
-                      <span>Share tracking link</span>
+                      <span>
+                        {(report as RescueReport & { is_public_trackable?: number | boolean }).is_public_trackable
+                          ? 'Copy tracking link'
+                          : 'Share tracking link'}
+                      </span>
                     </button>
                     {member?.role === 'admin' && (
                       <button

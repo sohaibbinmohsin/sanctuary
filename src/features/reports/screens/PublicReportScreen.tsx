@@ -68,7 +68,7 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
       org_id: targetOrgId,
       report_number: reportNumber,
       category: draft.category || 'sick_injured',
-      species: draft.speciesPreset || 'Rescue Animal',
+      species: draft.speciesPreset || 'Unspecified',
       life_stage: draft.intakeCountMode === 'litter' ? null : draft.lifeStage,
       chief_complaint: effectiveComplaint,
       status: 'logged',
@@ -204,10 +204,10 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
 
       const effectiveSpecies =
         draft.speciesPreset === 'Other'
-          ? draft.speciesOther.trim() || 'Rescue Animal'
+          ? draft.speciesOther.trim() || 'Unspecified'
           : draft.speciesPreset === 'Bird' && draft.avianSubtype
             ? `Bird (${draft.avianSubtype})`
-            : draft.speciesPreset || 'Rescue Animal'
+            : draft.speciesPreset || 'Unspecified'
 
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
       if (supabaseUrl) {
