@@ -56,7 +56,20 @@ export function useReportDraft() {
   const [draft, setDraft] = useState<ReportDraftState>(() => {
     try {
       const saved = localStorage.getItem(REPORT_DRAFT_KEY)
-      if (saved) return { ...INITIAL_DRAFT, ...JSON.parse(saved), locationMode: 'unselected' }
+      if (saved) {
+        return {
+          ...INITIAL_DRAFT,
+          ...JSON.parse(saved),
+          currentStep: 1,
+          locationMode: 'unselected',
+          locationArea: '',
+          locationLandmark: '',
+          latitude: null,
+          longitude: null,
+          chiefComplaint: '',
+          aiAnalysis: null,
+        }
+      }
     } catch {}
     return INITIAL_DRAFT
   })

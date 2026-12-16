@@ -1,4 +1,4 @@
-import { useState, useRef, type FormEvent, type ChangeEvent } from 'react'
+import { useState, useRef, useEffect, type FormEvent, type ChangeEvent } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   Trash,
   NavigationArrow,
   PencilSimpleLine,
+  X,
 } from '@phosphor-icons/react'
 import { PAKISTAN_CITIES, getAreasForCity, reverseGeocodeCoordinates, isCentroidCoordinates } from '@/features/reports/domain/pakistanLocations'
 import { ReportLocationMap } from '@/features/reports/components/ReportLocationMap'
@@ -55,6 +56,17 @@ export function PublicReportStepLocation({
   const [detectingGps, setDetectingGps] = useState(false)
   const [gpsError, setGpsError] = useState<string | null>(null)
   const [fromExif, setFromExif] = useState(false)
+  const [lightboxPhotoUrl, setLightboxPhotoUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!lightboxPhotoUrl) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxPhotoUrl(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [lightboxPhotoUrl])
+
   const [locationMode, setLocationMode] = useState<'auto' | 'manual' | 'unselected'>(() => {
     if (draft.locationMode === 'auto' || draft.locationMode === 'manual') return draft.locationMode
     if (draft.latitude != null && draft.longitude != null && draft.locationArea === 'Current location') return 'auto'
@@ -257,6 +269,7 @@ export function PublicReportStepLocation({
       draft.locationLandmark.trim().length > 0)
 
   return (
+    <>
     <form onSubmit={handleSubmit} className="public-report__step-form">
       <div className="public-report__group">
         <label className="public-report__label">{t.reportCategoryLabel}</label>
@@ -288,11 +301,21 @@ export function PublicReportStepLocation({
           <div className="public-report__photo-grid">
             {photos.map((item) => (
               <div key={item.id} className="public-report__photo-thumb">
-                <img src={item.url} alt="Staged rescue photo" />
+                <button
+                  type="button"
+                  className="public-report__photo-preview-btn"
+                  onClick={() => setLightboxPhotoUrl(item.url)}
+                  aria-label="Expand photo"
+                >
+                  <img src={item.url} alt="Staged rescue photo" />
+                </button>
                 <button
                   type="button"
                   className="public-report__photo-remove"
-                  onClick={() => onRemovePhoto(item.id)}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onRemovePhoto(item.id)
+                  }}
                   aria-label="Remove photo"
                 >
                   <Trash size={16} weight="bold" />
@@ -549,5 +572,30 @@ export function PublicReportStepLocation({
         </button>
       </div>
     </form>
+    {lightboxPhotoUrl ? (
+      <div
+        className="proof-viewer"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Photo preview"
+        onClick={() => setLightboxPhotoUrl(null)}
+      >
+        <button
+          type="button"
+          className="proof-viewer__close"
+          aria-label="Close"
+          onClick={() => setLightboxPhotoUrl(null)}
+        >
+          <X size={22} weight="bold" aria-hidden />
+        </button>
+        <img
+          src={lightboxPhotoUrl}
+          alt="Staged rescue photo preview"
+          className="proof-viewer__img"
+          onClick={(e) => e.stopPropagation()}
+        />
+      </div>
+    ) : null}
+    </>
   )
 }
