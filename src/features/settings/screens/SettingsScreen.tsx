@@ -9,6 +9,7 @@ import {
   listStatuses,
   renameStatus,
   reorderStatuses,
+  unarchiveStatus,
   type AnimalStatus,
 } from '@/features/statuses/domain/statuses'
 import {
@@ -22,6 +23,7 @@ import {
   listLedgerCategories,
   renameLedgerCategory,
   setLedgerCategoryDirection,
+  unarchiveLedgerCategory,
   type CurrencyCode,
   type LedgerDirection,
 } from '@/features/ledger/domain/ledger'
@@ -34,6 +36,7 @@ import {
   createMembershipType,
   listMembershipTypes,
   renameMembershipType,
+  unarchiveMembershipType,
 } from '@/features/donors/domain/membershipTypes'
 import { useCurrentMember } from '@/shared/hooks/useCurrentMember'
 import {
@@ -427,8 +430,6 @@ export function SettingsScreen() {
   }
 
   const playground = isPlaygroundMode()
-  const activeStatuses = statuses.filter((s) => !s.archived)
-  const activeCategories = categories.filter((c) => !c.archived)
   const partnerDisplayName = partnerName.trim()
   const partnerMark = (
     member?.orgInitials ||
@@ -794,6 +795,13 @@ export function SettingsScreen() {
                 await reload()
               })()
             }}
+            onUnhide={(s) => {
+              if (!db) return
+              void (async () => {
+                await unarchiveStatus(db, s.id)
+                await reload()
+              })()
+            }}
           />
             </>
           ) : (
@@ -802,15 +810,23 @@ export function SettingsScreen() {
               groups={[
                 {
                   label: 'In care',
-                  items: activeStatuses
+                  items: statuses
                     .filter((s) => s.counts_as_in_care)
-                    .map((s) => ({ id: s.id, name: s.label })),
+                    .map((s) => ({
+                      id: s.id,
+                      name: s.label,
+                      hidden: Boolean(s.archived),
+                    })),
                 },
                 {
                   label: 'Not in care',
-                  items: activeStatuses
+                  items: statuses
                     .filter((s) => !s.counts_as_in_care)
-                    .map((s) => ({ id: s.id, name: s.label })),
+                    .map((s) => ({
+                      id: s.id,
+                      name: s.label,
+                      hidden: Boolean(s.archived),
+                    })),
                 },
               ]}
             />
@@ -884,12 +900,18 @@ export function SettingsScreen() {
                   ) : null}
                 </form>
                 <div>
-                  {categories
-                    .filter((c) => !c.archived)
-                    .map((c) => (
-                      <div className="list-item row" key={c.id}>
+                  {categories.map((c) => {
+                    const hidden = Boolean(c.archived)
+                    return (
+                      <div
+                        className={
+                          hidden ? 'list-item row list-item--hidden' : 'list-item row'
+                        }
+                        key={c.id}
+                      >
                         <input
                           value={c.label ?? ''}
+                          disabled={hidden}
                           onChange={(e) => {
                             const label = e.target.value
                             setCategories((prev) =>
@@ -909,6 +931,7 @@ export function SettingsScreen() {
                           <SelectField
                             label="Direction"
                             hideLabel
+                            disabled={hidden}
                             value={(c.direction as LedgerDirection) ?? 'out'}
                             options={[
                               { value: 'in', label: 'Money in' },
@@ -926,28 +949,45 @@ export function SettingsScreen() {
                             }}
                           />
                         </div>
-                        <Button
-                          type="button"
-                          variant="danger-ghost"
-                          onClick={() => {
-                            if (!db) return
-                            void (async () => {
-                              const ok = await confirm({
-                                title: `Hide “${c.label}”?`,
-                                body: 'It will no longer show when adding ledger entries.',
-                                confirmLabel: 'Hide category',
-                                tone: 'danger',
-                              })
-                              if (!ok) return
-                              await archiveLedgerCategory(db, c.id)
-                              await reload()
-                            })()
-                          }}
-                        >
-                          Hide
-                        </Button>
+                        {hidden ? (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => {
+                              if (!db) return
+                              void (async () => {
+                                await unarchiveLedgerCategory(db, c.id)
+                                await reload()
+                              })()
+                            }}
+                          >
+                            Unhide
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="danger-ghost"
+                            onClick={() => {
+                              if (!db) return
+                              void (async () => {
+                                const ok = await confirm({
+                                  title: `Hide “${c.label}”?`,
+                                  body: 'It will no longer show when adding ledger entries.',
+                                  confirmLabel: 'Hide category',
+                                  tone: 'danger',
+                                })
+                                if (!ok) return
+                                await archiveLedgerCategory(db, c.id)
+                                await reload()
+                              })()
+                            }}
+                          >
+                            Hide
+                          </Button>
+                        )}
                       </div>
-                    ))}
+                    )
+                  })}
                 </div>
               </div>
             </div>
@@ -966,15 +1006,23 @@ export function SettingsScreen() {
                 },
                 {
                   label: 'Money in',
-                  items: activeCategories
+                  items: categories
                     .filter((c) => c.direction === 'in')
-                    .map((c) => ({ id: c.id, name: c.label ?? 'Category' })),
+                    .map((c) => ({
+                      id: c.id,
+                      name: c.label ?? 'Category',
+                      hidden: Boolean(c.archived),
+                    })),
                 },
                 {
                   label: 'Money out',
-                  items: activeCategories
+                  items: categories
                     .filter((c) => c.direction !== 'in')
-                    .map((c) => ({ id: c.id, name: c.label ?? 'Category' })),
+                    .map((c) => ({
+                      id: c.id,
+                      name: c.label ?? 'Category',
+                      hidden: Boolean(c.archived),
+                    })),
                 },
               ]}
             />
@@ -1038,12 +1086,18 @@ export function SettingsScreen() {
                     <p className="form-error">{membershipTypeError}</p>
                   ) : null}
                 </form>
-                {membershipTypes
-                  .filter((t) => !t.archived)
-                  .map((t) => (
-                    <div className="list-item row" key={t.id}>
+                {membershipTypes.map((t) => {
+                  const hidden = Boolean(t.archived)
+                  return (
+                    <div
+                      className={
+                        hidden ? 'list-item row list-item--hidden' : 'list-item row'
+                      }
+                      key={t.id}
+                    >
                       <input
                         value={t.label ?? ''}
+                        disabled={hidden}
                         onChange={(e) => {
                           const label = e.target.value
                           setMembershipTypes((prev) =>
@@ -1059,41 +1113,57 @@ export function SettingsScreen() {
                         aria-label="Membership type name"
                         style={{ flex: 1, minWidth: '6rem' }}
                       />
-                      <Button
-                        type="button"
-                        variant="danger-ghost"
-                        onClick={() => {
-                          if (!db) return
-                          void (async () => {
-                            const ok = await confirm({
-                              title: `Hide "${t.label}"?`,
-                              body: 'It will no longer show when adding donors.',
-                              confirmLabel: 'Hide type',
-                              tone: 'danger',
-                            })
-                            if (!ok) return
-                            await archiveMembershipType(db, t.id)
-                            await reload()
-                          })()
-                        }}
-                      >
-                        Hide
-                      </Button>
+                      {hidden ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => {
+                            if (!db) return
+                            void (async () => {
+                              await unarchiveMembershipType(db, t.id)
+                              await reload()
+                            })()
+                          }}
+                        >
+                          Unhide
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="danger-ghost"
+                          onClick={() => {
+                            if (!db) return
+                            void (async () => {
+                              const ok = await confirm({
+                                title: `Hide "${t.label}"?`,
+                                body: 'It will no longer show when adding donors.',
+                                confirmLabel: 'Hide type',
+                                tone: 'danger',
+                              })
+                              if (!ok) return
+                              await archiveMembershipType(db, t.id)
+                              await reload()
+                            })()
+                          }}
+                        >
+                          Hide
+                        </Button>
+                      )}
                     </div>
-                  ))}
+                  )
+                })}
               </div>
             ) : (
               <SettingsCatalog
                 empty="No membership types yet."
                 groups={[
                   {
-                    label: 'Active',
-                    items: membershipTypes
-                      .filter((t) => !t.archived)
-                      .map((t) => ({
-                        id: t.id,
-                        name: t.label ?? 'Type',
-                      })),
+                    label: 'Types',
+                    items: membershipTypes.map((t) => ({
+                      id: t.id,
+                      name: t.label ?? 'Type',
+                      hidden: Boolean(t.archived),
+                    })),
                   },
                 ]}
               />

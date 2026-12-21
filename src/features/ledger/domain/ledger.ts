@@ -266,6 +266,15 @@ export async function archiveLedgerCategory(
   ])
 }
 
+export async function unarchiveLedgerCategory(
+  db: SanctuaryDb,
+  id: string,
+): Promise<void> {
+  await db.execute(`UPDATE ledger_categories SET archived = 0 WHERE id = ?`, [
+    id,
+  ])
+}
+
 async function resolveDonorId(
   db: SanctuaryDb,
   orgId: string,

@@ -2062,6 +2062,11 @@ a.primary {
   line-height: var(--leading-snug);
 }
 
+.settings-group__item--hidden {
+  opacity: 0.55;
+  color: var(--color-ink-muted);
+}
+
 /* ——— Playground ——— */
 
 .playground-banner {
@@ -3534,9 +3539,20 @@ a.primary {
   align-items: center;
 }
 
-/* Keep Hide on the trailing edge when the row wraps on narrow screens. */
-.list-item.row > .btn--danger-ghost {
+/* Keep Hide and Unhide on the trailing edge when the row wraps on narrow screens. */
+.list-item.row > .btn--danger-ghost,
+.list-item.row > .btn--secondary {
   margin-left: auto;
+}
+
+.list-item--hidden input,
+.list-item--hidden .select-field,
+.list-item--hidden .sortable-handle {
+  opacity: 0.55;
+}
+
+.sortable-handle--spacer {
+  pointer-events: none;
 }
 
 .sortable-row--dragging {

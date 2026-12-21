@@ -310,3 +310,10 @@ export async function archiveStatus(
   }
   await db.execute(`UPDATE animal_statuses SET archived = 1 WHERE id = ?`, [id])
 }
+
+export async function unarchiveStatus(
+  db: SanctuaryDb,
+  id: string,
+): Promise<void> {
+  await db.execute(`UPDATE animal_statuses SET archived = 0 WHERE id = ?`, [id])
+}

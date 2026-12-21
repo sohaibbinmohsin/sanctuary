@@ -4,6 +4,7 @@ import {
   createMembershipType,
   listMembershipTypes,
   renameMembershipType,
+  unarchiveMembershipType,
 } from '@/features/donors/domain/membershipTypes'
 import type { SanctuaryDb } from '@/shared/lib/db'
 
@@ -39,6 +40,10 @@ function memoryDb(initial: Array<Record<string, unknown>> = []) {
       if (sql.includes('UPDATE membership_types SET archived = 1')) {
         const row = rows.find((r) => r.id === params?.[0])
         if (row) row.archived = 1
+      }
+      if (sql.includes('UPDATE membership_types SET archived = 0')) {
+        const row = rows.find((r) => r.id === params?.[0])
+        if (row) row.archived = 0
       }
     }),
     writeTransaction: vi.fn(),
@@ -87,6 +92,20 @@ describe('membership types', () => {
     await archiveMembershipType(db, 't1')
     expect(await listMembershipTypes(db, 'org-1')).toHaveLength(0)
     expect(await listMembershipTypes(db, 'org-1', true)).toHaveLength(1)
+  })
+
+  it('unarchives a hidden type so it returns to the active list', async () => {
+    const { db } = memoryDb([
+      {
+        id: 't1',
+        org_id: 'org-1',
+        label: 'Type One',
+        archived: 1,
+        created_at: '2026-12-01T00:00:00.000Z',
+      },
+    ])
+    await unarchiveMembershipType(db, 't1')
+    expect(await listMembershipTypes(db, 'org-1')).toHaveLength(1)
   })
 
   it('renames a type', async () => {

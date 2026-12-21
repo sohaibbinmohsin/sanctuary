@@ -66,3 +66,10 @@ export async function archiveMembershipType(
 ): Promise<void> {
   await db.execute(`UPDATE membership_types SET archived = 1 WHERE id = ?`, [id])
 }
+
+export async function unarchiveMembershipType(
+  db: SanctuaryDb,
+  id: string,
+): Promise<void> {
+  await db.execute(`UPDATE membership_types SET archived = 0 WHERE id = ?`, [id])
+}

@@ -45,6 +45,10 @@ const dbState = {
       const row = membershipTypeRows.find((item) => item.id === params?.[0])
       if (row) row.archived = 1
     }
+    if (sql.includes('UPDATE membership_types SET archived = 0')) {
+      const row = membershipTypeRows.find((item) => item.id === params?.[0])
+      if (row) row.archived = 0
+    }
   }),
 }
 
@@ -152,6 +156,13 @@ describe('Settings membership types', () => {
     await waitFor(() => {
       expect(membershipTypeRows.find((row) => row.id === 't1')?.archived).toBe(1)
     })
-    expect(screen.queryByDisplayValue('Type Three')).toBeNull()
+    const hiddenInput = await screen.findByDisplayValue('Type Three')
+    expect(hiddenInput).toBeDisabled()
+    expect(hiddenInput.closest('.list-item')).toHaveClass('list-item--hidden')
+    fireEvent.click(screen.getByRole('button', { name: 'Unhide' }))
+    await waitFor(() => {
+      expect(membershipTypeRows.find((row) => row.id === 't1')?.archived).toBe(0)
+    })
+    expect(await screen.findByDisplayValue('Type Three')).not.toBeDisabled()
   })
 })
