@@ -2,6 +2,12 @@
 # Production deploy is this GitHub Action — not a Dashboard paste and not a laptop CLI.
 # Local development must NEVER use these secrets.
 #
+# Production deploy runs only from refs/heads/main (push to main, or
+# workflow_dispatch on main). A dispatch from any other ref is refused.
+# Same-repo pull requests dry-run when secrets exist. Fork pull requests
+# (head repo != this repo) skip the dry-run with a notice because they do
+# not receive repository secrets.
+#
 # Required GitHub secrets (Settings → Secrets and variables → Actions):
 #   PS_ADMIN_TOKEN           — PowerSync personal access token
 #   POWERSYNC_INSTANCE_ID    — production PowerSync Cloud instance ID
@@ -20,6 +26,10 @@ on:
       - '.github/workflows/powersync-sync-streams.yml'
   workflow_dispatch:
 
+concurrency:
+  group: powersync-sync-streams-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'production' }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -28,10 +38,30 @@ jobs:
       INSTANCE_ID: ${{ secrets.POWERSYNC_INSTANCE_ID }}
 
     steps:
+      - name: Refuse production deploy from non-main refs
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/main'
+        env:
+          CURRENT_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          echo "::error::Production Sync Streams deploy runs only from refs/heads/main. Refusing ref: ${CURRENT_REF}"
+          exit 1
+
+      - name: Skip dry-run for fork pull requests
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          set -euo pipefail
+          echo "::notice::Skipping Sync Streams dry-run: this pull request is from a fork (${HEAD_REPO}), which does not receive repository secrets. Same-repo pull requests still dry-run when PS_ADMIN_TOKEN and POWERSYNC_INSTANCE_ID are set."
+
       - uses: actions/checkout@v4
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
 
       - name: Check required secrets
+        if: (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         run: |
+          set -euo pipefail
           missing=0
           if [ -z "${PS_ADMIN_TOKEN}" ]; then
             echo "::error::Missing GitHub secret: PS_ADMIN_TOKEN"
@@ -49,11 +79,12 @@ jobs:
           fi
 
       - uses: actions/setup-node@v4
+        if: (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         with:
           node-version: '22'
 
       - name: Validate Sync Streams (dry-run)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         run: |
           set -euo pipefail
           npx --yes powersync@0.10.7 deploy sync-config \
@@ -63,7 +94,7 @@ jobs:
             --dry-run
 
       - name: Deploy Sync Streams
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
           npx --yes powersync@0.10.7 deploy sync-config \
