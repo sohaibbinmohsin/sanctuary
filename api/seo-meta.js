@@ -60,7 +60,7 @@ export default async function handler(req, res) {
       ? `Sanctuary | Track Rescue Case #${caseId || '...'}`
       : 'Sanctuary | Report an Animal in Distress'
   const description = isLoss
-    ? 'A private place to share what happened after an animal has died. Staff use these notes to understand patterns and care for others.'
+    ? 'A private place to share what happened after an animal has died. Staff use these notes to understand patterns and care for other animals.'
     : isTrack
       ? `Live dispatch and rescue tracking for Case #${caseId || '...'}. Real-time updates from field teams.`
       : 'Emergency animal rescue reporting network. Log an injured, sick, or distressed animal with photos and location for rapid responder dispatch.'

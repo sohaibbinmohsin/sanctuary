@@ -121,7 +121,7 @@ body {
   font-weight: 400;
   line-height: 1.45;
   color: #c5d0c8;
-  max-width: 38ch;
+  max-width: 42ch;
 }
 </style>
 </head>
@@ -138,7 +138,7 @@ body {
     </div>
     <div class="main">
       <h1 class="hero-title">We're sorry for your loss.</h1>
-      <p class="hero-subhead">A private place to share what happened, so we can care for others.</p>
+      <p class="hero-subhead">A private place to share what happened, so we can care for other animals.</p>
     </div>
   </div>
 </body>

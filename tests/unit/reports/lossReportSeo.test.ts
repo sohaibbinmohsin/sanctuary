@@ -38,8 +38,19 @@ describe('loss report indexing', () => {
 
     const generator = fs.readFileSync(path.resolve(process.cwd(), 'scripts/generate-og-loss.mjs'), 'utf8')
     expect(generator).toContain('Animal welfare network')
+    expect(generator).toContain('care for other animals')
+    expect(generator).not.toContain('care for others')
     expect(generator).not.toContain('A free software by The Mohsin Project')
     expect(generator).not.toContain('border-bottom')
+  })
+
+  it('says care for other animals in the loss share and form descriptions', () => {
+    const seoMeta = fs.readFileSync(path.resolve(process.cwd(), 'api/seo-meta.js'), 'utf8')
+    expect(LOSS_REPORT_SEO.description).toMatch(/care for other animals/)
+    expect(LOSS_REPORT_SEO.ogDescription).toMatch(/care for other animals/)
+    expect(LOSS_REPORT_SEO.description).not.toMatch(/care for others(?! animals)/)
+    expect(seoMeta).toContain('care for other animals')
+    expect(seoMeta).not.toMatch(/care for others(?! animals)/)
   })
 })
 

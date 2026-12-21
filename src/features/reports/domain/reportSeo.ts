@@ -21,11 +21,11 @@ export const REPORT_INTAKE_SEO: SeoConfig = {
 export const LOSS_REPORT_SEO: SeoConfig = {
   title: "Sanctuary | We're sorry for your loss",
   description:
-    'A private place to share what happened after an animal has died. Staff use these notes to understand patterns and care for others.',
+    'A private place to share what happened after an animal has died. Staff use these notes to understand patterns and care for other animals.',
   ogImage: '/og-loss.jpg',
   ogTitle: "Sanctuary | We're sorry for your loss",
   ogDescription:
-    'A private place to share what happened after an animal has died. Staff use these notes to understand patterns and care for others.',
+    'A private place to share what happened after an animal has died. Staff use these notes to understand patterns and care for other animals.',
 }
 
 function setOrCreateMeta(
