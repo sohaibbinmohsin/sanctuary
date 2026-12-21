@@ -82,6 +82,20 @@ describe('DonorDetailScreen', () => {
     expect(screen.getByText('No gifts linked yet')).toBeInTheDocument()
   })
 
+  it('lists only months that were received', async () => {
+    render(
+      <MemoryRouter initialEntries={['/donors/donor-1']}>
+        <Routes>
+          <Route path="/donors/:id" element={<DonorDetailScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('heading', { name: 'Member A' })).toBeInTheDocument()
+    expect(screen.getByText(/2026-12/)).toBeInTheDocument()
+    expect(screen.queryAllByText(/Not received/)).toHaveLength(0)
+    expect(screen.queryByText(/2026-11/)).not.toBeInTheDocument()
+  })
+
   it('shows not found for a missing donor id', async () => {
     render(
       <MemoryRouter initialEntries={['/donors/missing']}>

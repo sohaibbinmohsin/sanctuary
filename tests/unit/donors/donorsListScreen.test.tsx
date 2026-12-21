@@ -59,6 +59,25 @@ describe('DonorsListScreen', () => {
     )
   })
 
+  it('reads as a table with name, membership type, and monthly amount columns', async () => {
+    render(
+      <MemoryRouter>
+        <DonorsListScreen />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('table', { name: 'Donors' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Name' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('columnheader', { name: 'Membership type' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('columnheader', { name: 'Monthly amount' }),
+    ).toBeInTheDocument()
+    const row = screen.getByRole('row', { name: /Member A/ })
+    expect(row).toHaveTextContent('Type One')
+    expect(row).toHaveTextContent(/PKR/)
+  })
+
   it('shows copy when search matches no donors', async () => {
     render(
       <MemoryRouter>

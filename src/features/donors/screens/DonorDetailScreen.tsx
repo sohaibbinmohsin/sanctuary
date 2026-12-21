@@ -18,6 +18,7 @@ import {
 } from '@/features/ledger/domain/ledger'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Button } from '@/shared/ui/Button'
+import { SelectField } from '@/shared/ui/Field'
 import { useConfirm } from '@/shared/ui/ConfirmDialog'
 
 export function DonorDetailScreen() {
@@ -35,6 +36,7 @@ export function DonorDetailScreen() {
   const [toggleError, setToggleError] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [archiveError, setArchiveError] = useState<string | null>(null)
+  const [monthToMark, setMonthToMark] = useState('')
   const dbRef = useRef(db)
   const memberRef = useRef(member)
   dbRef.current = db
@@ -88,6 +90,7 @@ export function DonorDetailScreen() {
     setToggleError(null)
     setLoadError(null)
     setArchiveError(null)
+    setMonthToMark('')
     void reload(() => cancelled)
     return () => {
       cancelled = true
@@ -123,7 +126,28 @@ export function DonorDetailScreen() {
     )
   }
 
-  const monthKeys = monthsForDetail(months)
+  const donorId = id
+  const unmarkedMonths = monthsForDetail(months).filter(
+    (month) => !months.includes(month),
+  )
+
+  async function markMonth(month: string) {
+    if (!db || !member || !month) return
+    try {
+      setToggleError(null)
+      await toggleReceivedMonth(db, {
+        orgId: member.orgId,
+        donorId,
+        month,
+      })
+      setMonthToMark('')
+      await reload()
+    } catch (err) {
+      setToggleError(
+        err instanceof Error ? err.message : 'Could not update month.',
+      )
+    }
+  }
 
   return (
     <section className="screen">
@@ -168,56 +192,68 @@ export function DonorDetailScreen() {
         }
       />
       {archiveError ? <p className="form-error">{archiveError}</p> : null}
-      <div className="panel stack">
-        <p>
-          Membership type:{' '}
-          <span>{donor.membership_type_label?.trim() || '—'}</span>
-        </p>
-        <p>
-          Monthly amount:{' '}
-          {donor.monthly_amount_cents
-            ? formatCurrency(donor.monthly_amount_cents, member?.currency)
-            : '—'}
-        </p>
+      <div className="panel donor-detail">
+        <dl className="donor-detail__fields">
+          <div>
+            <dt>Membership type</dt>
+            <dd>{donor.membership_type_label?.trim() || '—'}</dd>
+          </div>
+          <div>
+            <dt>Monthly amount</dt>
+            <dd>
+              {donor.monthly_amount_cents
+                ? formatCurrency(donor.monthly_amount_cents, member?.currency)
+                : '—'}
+            </dd>
+          </div>
+        </dl>
       </div>
-      <div className="panel stack">
+      <div className="panel donor-detail">
         <h2>Months received</h2>
         {toggleError ? <p className="form-error">{toggleError}</p> : null}
-        {monthKeys.map((month) => {
-          const received = months.includes(month)
-          return (
+        {months.length === 0 ? (
+          <p className="muted">No months received yet</p>
+        ) : (
+          months.map((month) => (
             <button
               key={month}
               type="button"
               className="list-item list-item--row check-row"
-              aria-pressed={received}
+              aria-pressed={true}
               onClick={() => {
-                if (!db || !member) return
-                void (async () => {
-                  try {
-                    setToggleError(null)
-                    await toggleReceivedMonth(db, {
-                      orgId: member.orgId,
-                      donorId: id,
-                      month,
-                    })
-                    await reload()
-                  } catch (err) {
-                    setToggleError(
-                      err instanceof Error
-                        ? err.message
-                        : 'Could not update month.',
-                    )
-                  }
-                })()
+                void markMonth(month)
               }}
             >
-              {month} · {received ? 'Received' : 'Not received'}
+              {month} · Received
             </button>
-          )
-        })}
+          ))
+        )}
+        {unmarkedMonths.length > 0 ? (
+          <div className="donor-month-mark">
+            <SelectField
+              label="Mark a month received"
+              value={monthToMark}
+              placeholder="Choose a month"
+              options={unmarkedMonths.map((month) => ({
+                value: month,
+                label: month,
+              }))}
+              onChange={setMonthToMark}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!monthToMark}
+              onClick={() => {
+                void markMonth(monthToMark)
+              }}
+            >
+              Mark received
+            </Button>
+          </div>
+        ) : null}
       </div>
-      <div className="panel stack">
+      <div className="panel donor-detail">
         <h2>Linked gifts</h2>
         {!member?.hasModule('ledger') ? (
           <p className="muted">Gifts are recorded in Ledger.</p>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { HandHeart } from '@phosphor-icons/react'
 import { useDb } from '@/shared/hooks/useDb'
 import { useCurrentMember } from '@/shared/hooks/useCurrentMember'
@@ -11,6 +11,7 @@ import { EmptyState } from '@/shared/ui/EmptyState'
 
 export function DonorsListScreen() {
   const db = useDb()
+  const navigate = useNavigate()
   const { member } = useCurrentMember()
   const [rows, setRows] = useState<DonorListRow[] | null>(null)
   const [query, setQuery] = useState('')
@@ -92,28 +93,46 @@ export function DonorsListScreen() {
           {visible.length === 0 ? (
             <p className="muted">No donors match that name.</p>
           ) : (
-            <div className="panel">
-              {visible.map((row) => (
-                <Link
-                  key={row.id}
-                  to={`/donors/${row.id}`}
-                  className="list-item list-item--row"
-                >
-                  <div className="list-item__body">
-                    <strong>{row.display_name}</strong>
-                    <div className="muted">
-                      <span>{row.membership_type_label?.trim() || '—'}</span>
-                      {' · '}
-                      {row.monthly_amount_cents
-                        ? formatCurrency(
-                            row.monthly_amount_cents,
-                            member?.currency,
-                          )
-                        : '—'}
-                    </div>
-                  </div>
-                </Link>
-              ))}
+            <div className="donors-table-wrap">
+              <table className="donors-table" aria-label="Donors">
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Membership type</th>
+                    <th scope="col">Monthly amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((row) => {
+                    const typeLabel = row.membership_type_label?.trim() || '—'
+                    const amountLabel = row.monthly_amount_cents
+                      ? formatCurrency(
+                          row.monthly_amount_cents,
+                          member?.currency,
+                        )
+                      : '—'
+                    return (
+                      <tr
+                        key={row.id}
+                        className="donors-table__row"
+                        onClick={() => navigate(`/donors/${row.id}`)}
+                      >
+                        <td>
+                          <Link
+                            to={`/donors/${row.id}`}
+                            className="donors-table__name"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            {row.display_name}
+                          </Link>
+                        </td>
+                        <td>{typeLabel}</td>
+                        <td className="donors-table__amount">{amountLabel}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </>
