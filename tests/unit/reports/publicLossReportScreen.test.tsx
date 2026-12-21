@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { PublicLossReportScreen } from '@/features/reports/screens/PublicLossReportScreen'
 
 describe('PublicLossReportScreen', () => {
@@ -17,6 +17,12 @@ describe('PublicLossReportScreen', () => {
         </Routes>
       </MemoryRouter>,
     )
+  }
+
+  function chooseWhenFound() {
+    fireEvent.click(screen.getByLabelText(/when was the animal found/i))
+    fireEvent.click(screen.getByRole('button', { name: /^today$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /set date and time/i }))
   }
 
   it('shows sympathetic copy that is not limited to cats', () => {
@@ -45,22 +51,39 @@ describe('PublicLossReportScreen', () => {
     expect(screen.getByText('Please add at least one photo or video.')).toBeInTheDocument()
   })
 
-  it('opens the date and time picker when the when field is tapped', () => {
+  it('opens a branded date and time picker when the when field is tapped', () => {
     renderForm()
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
     const photo = new File(['img'], 'found.jpg', { type: 'image/jpeg' })
     fireEvent.change(fileInput, { target: { files: [photo] } })
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))
 
-    const when = screen.getByLabelText(/when was the animal found/i) as HTMLInputElement
-    expect(when).toHaveAttribute('type', 'datetime-local')
-    const showPicker = vi.fn()
-    when.showPicker = showPicker
+    const when = screen.getByLabelText(/when was the animal found/i)
+    expect(when).not.toHaveAttribute('type', 'datetime-local')
+    expect(document.querySelector('input[type="datetime-local"]')).toBeNull()
 
     fireEvent.click(when)
 
-    expect(showPicker).toHaveBeenCalledTimes(1)
+    const picker = screen.getByRole('dialog', { name: /choose date and time/i })
+    expect(picker).toHaveClass('loss-datetime')
+    expect(screen.getByRole('button', { name: /set date and time/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /next hour/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /next minute/i })).toBeInTheDocument()
+    expect(picker.querySelector('select')).toBeNull()
     expect(screen.getAllByRole('button', { name: /record a voice note/i }).length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('lets people set the found date and time from the branded picker', () => {
+    renderForm()
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
+    const photo = new File(['img'], 'found.jpg', { type: 'image/jpeg' })
+    fireEvent.change(fileInput, { target: { files: [photo] } })
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }))
+
+    chooseWhenFound()
+
+    expect(screen.queryByRole('dialog', { name: /choose date and time/i })).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/when was the animal found/i).textContent).toMatch(/\d/)
   })
 
   it('offers typed and audio answers for place, when, and each question', () => {
@@ -87,9 +110,7 @@ describe('PublicLossReportScreen', () => {
     fireEvent.change(screen.getByLabelText(/landmark or street/i), {
       target: { value: 'Opposite the bakery' },
     })
-    fireEvent.change(screen.getByLabelText(/when was the animal found/i), {
-      target: { value: '2026-12-20T09:30' },
-    })
+    chooseWhenFound()
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))
 
     expect(screen.getByLabelText(/what did the animal eat/i)).toBeInTheDocument()
@@ -116,9 +137,7 @@ describe('PublicLossReportScreen', () => {
     fireEvent.change(screen.getByLabelText(/area or neighborhood/i), {
       target: { value: 'Clifton' },
     })
-    fireEvent.change(screen.getByLabelText(/when was the animal found/i), {
-      target: { value: '2026-12-20T09:30' },
-    })
+    chooseWhenFound()
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))
 
     fireEvent.change(screen.getByLabelText(/what did the animal eat/i), {
@@ -161,9 +180,7 @@ describe('PublicLossReportScreen', () => {
     fireEvent.change(screen.getByLabelText(/area or neighborhood/i), {
       target: { value: 'Clifton' },
     })
-    fireEvent.change(screen.getByLabelText(/when was the animal found/i), {
-      target: { value: '2026-12-20T09:30' },
-    })
+    chooseWhenFound()
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))
 
     fireEvent.change(screen.getByLabelText(/what did the animal eat/i), {

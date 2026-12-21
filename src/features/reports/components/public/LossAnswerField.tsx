@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Microphone, Stop } from '@phosphor-icons/react'
+import { LossDateTimePicker } from '@/features/reports/components/public/LossDateTimePicker'
 
 export type LossAudioClip = {
   blob: Blob
@@ -88,24 +89,15 @@ export function LossAnswerField({
     onAudio(null)
   }
 
-  function openDateTimePicker(event: { currentTarget: HTMLInputElement }) {
-    if (inputType !== 'datetime-local') return
-    const input = event.currentTarget
-    if (typeof input.showPicker !== 'function') return
-    try {
-      input.showPicker()
-    } catch {
-      // Some browsers throw if the picker is already open.
-    }
-  }
-
   return (
     <div className="public-report__field loss-report__answer">
       <label htmlFor={id} className="public-report__label">
         {label}
       </label>
       {hint ? <p className="loss-report__hint">{hint}</p> : null}
-      {multiline && inputType === 'text' ? (
+      {inputType === 'datetime-local' ? (
+        <LossDateTimePicker id={id} value={value} onChange={onChange} />
+      ) : multiline && inputType === 'text' ? (
         <textarea
           id={id}
           className="public-report__textarea"
@@ -120,7 +112,6 @@ export function LossAnswerField({
           className="public-report__input"
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          onClick={openDateTimePicker}
         />
       )}
       <div className="loss-report__audio-row">
