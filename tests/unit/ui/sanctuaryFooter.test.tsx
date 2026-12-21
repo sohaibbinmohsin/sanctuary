@@ -42,6 +42,17 @@ describe('SanctuaryFooter', () => {
     expect(mohsinLink).toHaveAttribute('href', 'https://themohsinproject.org/')
   })
 
+  it('links to the privacy policy and terms of use', () => {
+    render(
+      <MemoryRouter>
+        <SanctuaryFooter />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('link', { name: /privacy policy/i })).toHaveAttribute('href', '/privacy')
+    expect(screen.getByRole('link', { name: /terms of use/i })).toHaveAttribute('href', '/terms')
+  })
+
   it('contains strictly zero em-dashes', () => {
     const { container } = render(
       <MemoryRouter>

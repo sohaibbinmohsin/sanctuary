@@ -726,6 +726,19 @@ input#report-area::-webkit-calendar-picker-indicator {
   font-weight: 600;
 }
 
+.public-report__legal {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  line-height: 1.45;
+}
+
+.public-report__legal a {
+  color: var(--color-forest);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
 .public-report__checkbox-label {
   display: flex;
   align-items: flex-start;

@@ -156,6 +156,11 @@ export interface ReportTranslations {
   summaryPhotos: string
   submitReportBtn: string
   submittingBtn: string
+  privacyPolicy: string
+  termsOfUse: string
+  legalNoticeBefore: string
+  legalNoticeAnd: string
+  legalNoticeAfter: string
 
   // Track Screen
   chiefComplaint: string
@@ -296,6 +301,11 @@ export const TRANSLATIONS_EN: ReportTranslations = {
   summaryPhotos: 'Photos',
   submitReportBtn: 'Submit Emergency Report',
   submittingBtn: 'Submitting report...',
+  privacyPolicy: 'Privacy policy',
+  termsOfUse: 'Terms of use',
+  legalNoticeBefore: 'By submitting, you agree to the ',
+  legalNoticeAnd: ' and ',
+  legalNoticeAfter: '.',
 
   chiefComplaint: 'Chief Complaint',
   animalDetails: 'Animal Details',
@@ -433,6 +443,11 @@ export const TRANSLATIONS_UR: ReportTranslations = {
   summaryPhotos: 'تصاویر',
   submitReportBtn: 'ریسکیو رپورٹ درج کریں',
   submittingBtn: 'رپورٹ بھیجی جا رہی ہے...',
+  privacyPolicy: 'رازداری کی پالیسی',
+  termsOfUse: 'استعمال کی شرائط',
+  legalNoticeBefore: 'رپورٹ بھیجنے سے آپ ',
+  legalNoticeAnd: ' اور ',
+  legalNoticeAfter: ' سے اتفاق کرتے ہیں۔',
 
   chiefComplaint: 'بنیادی مسئلہ',
   animalDetails: 'جانور کی تفصیلات',

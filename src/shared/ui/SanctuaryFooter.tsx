@@ -79,6 +79,10 @@ export function SanctuaryFooter() {
               The Mohsin Project
             </a>
           </span>
+          <nav className="sanctuary-footer__legal" aria-label="Legal">
+            <Link to="/privacy">Privacy policy</Link>
+            <Link to="/terms">Terms of use</Link>
+          </nav>
           <a href="mailto:hello@themohsinproject.org">hello@themohsinproject.org</a>
         </div>
       </div>
