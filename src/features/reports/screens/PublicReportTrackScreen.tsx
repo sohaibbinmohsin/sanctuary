@@ -385,24 +385,28 @@ export function PublicReportTrackScreen() {
       const now = new Date().toISOString()
       let resumed = false
 
-      if (db && report?.id && typeof db.execute === 'function') {
-        try {
-          await db.execute(
-            `UPDATE rescue_reports SET status = 'logged', reporter_resumed_at = ?, updated_at = ? WHERE id = ? AND status = 'cancelled'`,
-            [now, now, report.id],
-          )
-          resumed = true
-        } catch {
-          // Fall through to the public RPC / local cache
-        }
-      }
-
       if (typeof supabase?.rpc === 'function') {
         const { data, error } = await supabase.rpc('resume_public_report', {
           p_report_number: reportNumber,
         })
         if (!error && data && (data as { resumed?: boolean }).resumed === true) {
           resumed = true
+        }
+      }
+
+      if (!resumed && db && report?.id && typeof db.execute === 'function') {
+        try {
+          const result = await db.execute(
+            `UPDATE rescue_reports SET status = 'logged', reporter_resumed_at = ?, updated_at = ? WHERE id = ? AND status = 'cancelled'`,
+            [now, now, report.id],
+          )
+          const rowsAffected =
+            result && typeof result === 'object' && 'rowsAffected' in result
+              ? Number((result as { rowsAffected?: number }).rowsAffected)
+              : 0
+          if (rowsAffected > 0) resumed = true
+        } catch {
+          // Fall through to the local cache
         }
       }
 
@@ -758,7 +762,9 @@ export function PublicReportTrackScreen() {
                     <X size={18} weight="bold" className="public-track__notice-header-icon" aria-hidden />
                     <h2 className="public-track__notice-title">{t.caseRejectedTitle}</h2>
                   </div>
-                  <p className="public-track__notice-body">{t.caseRejectedBody}</p>
+                  <p className="public-track__notice-body">
+                    {report.dismissal_reason ? t.caseRejectedBody : t.caseRejectedBodyNoReason}
+                  </p>
                   {report.dismissal_reason ? (
                     <p className="public-track__notice-subtext">
                       <strong>{t.caseRejectedReasonLabel}: </strong>

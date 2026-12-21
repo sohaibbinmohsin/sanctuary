@@ -297,6 +297,85 @@ describe('ReportsListScreen', () => {
     expect(inProgressChip).toHaveTextContent('6')
   })
 
+  it('shows Accepted, Dispatched, and Attended chips under In progress and filters the loaded list', async () => {
+    vi.spyOn(domainModule, 'getRescueOperationsSummary').mockResolvedValue({
+      total: 4,
+      awaitingTriage: 0,
+      inProgress: 3,
+      resolved: 0,
+      inField: 2,
+      attended: 1,
+      cancelled: 0,
+    })
+
+    vi.spyOn(domainModule, 'getRescueReports').mockImplementation(async (_db, _orgId, filter) => {
+      if (filter === 'completed') {
+        return [
+          {
+            id: 'rep-attended',
+            org_id: 'org-1',
+            report_number: 'PARC-R403',
+            species: 'dog',
+            chief_complaint: 'On scene',
+            status: 'attended',
+            location_area: 'Model Town',
+            created_at: new Date().toISOString(),
+          },
+        ] as any
+      }
+      return [
+        {
+          id: 'rep-accepted',
+          org_id: 'org-1',
+          report_number: 'PARC-R401',
+          species: 'cat',
+          chief_complaint: 'Waiting for team',
+          status: 'accepted',
+          location_area: 'Gulberg',
+          created_at: new Date().toISOString(),
+        },
+        {
+          id: 'rep-dispatched',
+          org_id: 'org-1',
+          report_number: 'PARC-R402',
+          species: 'dog',
+          chief_complaint: 'Ambulance en route',
+          status: 'dispatched',
+          location_area: 'Johar Town',
+          created_at: new Date().toISOString(),
+        },
+      ] as any
+    })
+
+    render(
+      <MemoryRouter>
+        <ReportsListScreen />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('PARC-R401')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /In progress/i })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /^Accepted/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Dispatched/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Attended/i })).toBeInTheDocument()
+    expect(screen.getByText('PARC-R402')).toBeInTheDocument()
+    expect(screen.getByText('PARC-R403')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /^Accepted/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText('PARC-R401')).toBeInTheDocument()
+      expect(screen.queryByText('PARC-R402')).not.toBeInTheDocument()
+      expect(screen.queryByText('PARC-R403')).not.toBeInTheDocument()
+    })
+    expect(screen.getByRole('button', { name: /In progress/i })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /^All$/i }))
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /^Accepted/i })).not.toBeInTheDocument()
+    })
+  })
+
   it('renders instantly from cache without loading skeletons when navigating back', () => {
     const cachedReports = [
       {

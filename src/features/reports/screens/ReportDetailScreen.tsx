@@ -1276,7 +1276,7 @@ export function ReportDetailScreen() {
                 Boolean((report as RescueReport & { is_public_broadcast?: number | boolean }).is_public_broadcast) &&
                 !report.org_id
               if (isUnclaimedPublic && member?.orgId) {
-                await declinePublicReport(report.id, member.orgId)
+                await declinePublicReport(report.id, member.orgId, reason)
                 navigate('/reports')
                 return
               }

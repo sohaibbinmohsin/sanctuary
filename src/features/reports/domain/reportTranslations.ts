@@ -170,6 +170,7 @@ export interface ReportTranslations {
   caseNotFoundDesc: string
   caseRejectedTitle: string
   caseRejectedBody: string
+  caseRejectedBodyNoReason: string
   caseRejectedReasonLabel: string
   caseResumeBtn: string
   caseResumeBusy: string
@@ -308,6 +309,7 @@ export const TRANSLATIONS_EN: ReportTranslations = {
   caseNotFoundDesc: 'We could not find a rescue report matching this reference number. It may still be syncing or the tracking link could be incorrect.',
   caseRejectedTitle: 'This case was rejected',
   caseRejectedBody: 'The responding team declined this report. The reason is below. If you disagree, you can resume the case.',
+  caseRejectedBodyNoReason: 'The responding team declined this report. If you disagree, you can resume the case.',
   caseRejectedReasonLabel: 'Reason',
   caseResumeBtn: 'Resume case',
   caseResumeBusy: 'Resuming…',
@@ -444,6 +446,7 @@ export const TRANSLATIONS_UR: ReportTranslations = {
   caseNotFoundDesc: 'اس ریفرنس نمبر کا کوئی ریکارڈ نہیں ملا۔ یہ ابھی اپلوڈ ہو رہا ہو سکتا ہے یا لنک درست نہیں ہے۔',
   caseRejectedTitle: 'یہ کیس مسترد کر دیا گیا',
   caseRejectedBody: 'متعلقہ ٹیم نے یہ رپورٹ مسترد کی۔ وجہ نیچے درج ہے۔ اگر آپ متفق نہیں تو کیس دوبارہ شروع کر سکتے ہیں۔',
+  caseRejectedBodyNoReason: 'متعلقہ ٹیم نے یہ رپورٹ مسترد کی۔ اگر آپ متفق نہیں تو کیس دوبارہ شروع کر سکتے ہیں۔',
   caseRejectedReasonLabel: 'وجہ',
   caseResumeBtn: 'کیس دوبارہ شروع کریں',
   caseResumeBusy: 'دوبارہ شروع ہو رہا ہے…',

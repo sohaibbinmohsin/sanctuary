@@ -66,4 +66,95 @@ describe('PublicReportTrackScreen rejection and resume', () => {
       })
     })
   })
+
+  it('loads a cancelled case from the public tracker RPC and shows the stored reason', async () => {
+    rpcMock.mockImplementation(async (fn: string) => {
+      if (fn === 'get_public_report_by_number') {
+        return {
+          data: {
+            ...cancelledReport,
+            report_number: 'SANCTUARY-0201',
+            dismissal_reason: 'Outside our service area',
+          },
+          error: null,
+        }
+      }
+      return { data: { resumed: true, status: 'logged' }, error: null }
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/report/track/SANCTUARY-0201']}>
+        <Routes>
+          <Route path="/report/track/:reportNumber" element={<PublicReportTrackScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Case #0201' })).toBeInTheDocument()
+    expect(screen.getByText('Rejected')).toBeInTheDocument()
+    expect(screen.getByText('This case was rejected')).toBeInTheDocument()
+    expect(screen.getByText('Outside our service area')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /resume/i })).toBeInTheDocument()
+    expect(screen.queryByText(/could not find a rescue report/i)).not.toBeInTheDocument()
+  })
+
+  it('shows rejection and resume without inventing a reason when none was saved', async () => {
+    rpcMock.mockImplementation(async (fn: string) => {
+      if (fn === 'get_public_report_by_number') {
+        return {
+          data: {
+            ...cancelledReport,
+            report_number: 'SANCTUARY-0202',
+            dismissal_reason: null,
+          },
+          error: null,
+        }
+      }
+      return { data: { resumed: true, status: 'logged' }, error: null }
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/report/track/SANCTUARY-0202']}>
+        <Routes>
+          <Route path="/report/track/:reportNumber" element={<PublicReportTrackScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('This case was rejected')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /resume/i })).toBeInTheDocument()
+    expect(screen.queryByText(/^Reason:/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/The reason is below/i)).not.toBeInTheDocument()
+  })
+
+  it('keeps the case rejected when resume cannot update the public record', async () => {
+    rpcMock.mockImplementation(async (fn: string) => {
+      if (fn === 'get_public_report_by_number') {
+        return {
+          data: {
+            ...cancelledReport,
+            report_number: 'SANCTUARY-0203',
+            dismissal_reason: null,
+          },
+          error: null,
+        }
+      }
+      return { data: null, error: { message: 'Could not find the function' } }
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/report/track/SANCTUARY-0203']}>
+        <Routes>
+          <Route path="/report/track/:reportNumber" element={<PublicReportTrackScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('This case was rejected')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /resume/i }))
+
+    expect(await screen.findByText(/Could not resume this case/i)).toBeInTheDocument()
+    expect(screen.getByText('This case was rejected')).toBeInTheDocument()
+    expect(screen.getByText('Rejected')).toBeInTheDocument()
+  })
 })

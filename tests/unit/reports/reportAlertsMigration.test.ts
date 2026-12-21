@@ -20,6 +20,27 @@ describe('report alerts migration and production schedule path', () => {
     expect(sql).toContain('report_alert_outbox')
   })
 
+  it('returns unclaimed public reports without reading an unassigned org record', () => {
+    const sql = readFileSync(
+      resolve(process.cwd(), 'supabase/migrations/20261221130000_report_alerts_and_resume.sql'),
+      'utf8',
+    )
+    expect(sql).not.toContain('coalesce(v_org.name')
+    expect(sql).toContain('v_org_name')
+    expect(sql).toContain('dismissal_reason')
+  })
+
+  it('stores a public decline reason and cancels the case when no eligible org remains', () => {
+    const sql = readFileSync(
+      resolve(process.cwd(), 'supabase/migrations/20261221130000_report_alerts_and_resume.sql'),
+      'utf8',
+    )
+    expect(sql).toContain('decline_public_report')
+    expect(sql).toContain('p_reason')
+    expect(sql).toContain('dismissal_reason')
+    expect(sql).toMatch(/delete from public\.report_declines/i)
+  })
+
   it('deploys the report-alerts function and schedules cron from the production GitHub Action', () => {
     const workflow = readFileSync(
       resolve(process.cwd(), '.github/workflows/supabase-production.yml'),
