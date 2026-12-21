@@ -406,13 +406,25 @@
   cursor: pointer;
 }
 
-/* Hide native datalist arrow on area input */
-.public-report__input::-webkit-calendar-picker-indicator,
-input#report-area::-webkit-calendar-picker-indicator {
+/* Hide native datalist arrow on area inputs */
+.public-report__input[list]::-webkit-calendar-picker-indicator,
+input#report-area::-webkit-calendar-picker-indicator,
+input#loss-area::-webkit-calendar-picker-indicator {
   display: none !important;
   -webkit-appearance: none;
   opacity: 0 !important;
   pointer-events: none;
+}
+
+.public-report__input[type="datetime-local"] {
+  cursor: pointer;
+}
+
+.public-report__input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  display: block;
+  opacity: 1;
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 .public-report__quick-tags {

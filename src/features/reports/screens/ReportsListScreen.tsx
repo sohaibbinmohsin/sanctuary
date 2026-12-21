@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useCallback, useDeferredValue, useRef } from 'react'
+import { Link } from 'react-router-dom'
 import { Plus, MagnifyingGlass, X, MegaphoneSimple } from '@phosphor-icons/react'
 import { useDb } from '@/shared/hooks/useDb'
 import { useCurrentMember } from '@/shared/hooks/useCurrentMember'
@@ -433,6 +434,9 @@ export function ReportsListScreen() {
           ) : undefined
         }
       />
+      <p className="reports-loss-link-wrap" style={{ margin: '0 0 0.75rem' }}>
+        <Link to="/reports/loss">Loss reports</Link>
+      </p>
       <div className="reports-search-bar-wrap" style={{ marginBottom: '0.75rem' }}>
         <div className="filter-bar__search">
           <MagnifyingGlass size={18} weight="bold" aria-hidden />

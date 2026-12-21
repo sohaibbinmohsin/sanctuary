@@ -80,6 +80,34 @@ export async function requestSignedUpload(
   return (await res.json()) as SignedUpload
 }
 
+export async function requestPublicLossUpload(
+  key: string,
+): Promise<SignedUpload> {
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+  if (!supabaseUrl) {
+    throw new Error('VITE_SUPABASE_URL is not set')
+  }
+  const anonKey =
+    import.meta.env.VITE_SUPABASE_ANON_KEY ||
+    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    ''
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(anonKey
+      ? { apikey: anonKey, Authorization: `Bearer ${anonKey}` }
+      : {}),
+  }
+  const res = await fetch(`${supabaseUrl}/functions/v1/public-loss-upload`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ key }),
+  })
+  if (!res.ok) {
+    throw new Error(`Public signed URL request failed: ${res.status}`)
+  }
+  return (await res.json()) as SignedUpload
+}
+
 export async function requestPublicReportUpload(
   key: string,
 ): Promise<SignedUpload> {

@@ -9,6 +9,8 @@ import { PublicReportScreen } from '@/features/reports/screens/PublicReportScree
 import { PublicReportTrackScreen } from '@/features/reports/screens/PublicReportTrackScreen'
 import { PrivacyScreen } from '@/features/legal/screens/PrivacyScreen'
 import { TermsScreen } from '@/features/legal/screens/TermsScreen'
+import { PublicLossReportScreen } from '@/features/reports/screens/PublicLossReportScreen'
+import { PublicLossReportReceivedScreen } from '@/features/reports/screens/PublicLossReportReceivedScreen'
 import { isPlaygroundPath } from '@/features/playground/mode'
 import { isReservedPublicSlug } from '@/shared/lib/public/slug'
 import { supabase, supabaseConfigured } from '@/shared/lib/supabase'
@@ -111,6 +113,16 @@ export default function App() {
               <Route path="/report/track/:reportNumber" element={<PublicReportTrackScreen />} />
               <Route path="/privacy" element={<PrivacyScreen />} />
               <Route path="/terms" element={<TermsScreen />} />
+              <Route
+                path="/report/loss"
+                element={
+                  <>
+                    <AppShell />
+                    <PublicLossReportScreen />
+                  </>
+                }
+              />
+              <Route path="/report/loss/received/:reportNumber" element={<PublicLossReportReceivedScreen />} />
               <Route path="/*" element={<PublicSlugOrApp />} />
             </Routes>
           ) : (
@@ -132,6 +144,16 @@ export default function App() {
               <Route path="/report/track/:reportNumber" element={<PublicReportTrackScreen />} />
               <Route path="/privacy" element={<PrivacyScreen />} />
               <Route path="/terms" element={<TermsScreen />} />
+              <Route
+                path="/report/loss"
+                element={
+                  <>
+                    <LandingScreen />
+                    <PublicLossReportScreen />
+                  </>
+                }
+              />
+              <Route path="/report/loss/received/:reportNumber" element={<PublicLossReportReceivedScreen />} />
               <Route path="/:slug" element={<PublicShelterScreen />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
