@@ -8,6 +8,7 @@ export interface RescuingPartner {
   tag: string
   region: string
   logoUrl?: string
+  fallbackLogoUrl?: string
   socialUrl?: string
   facebookUrl?: string
   instagramUrl?: string
@@ -212,8 +213,11 @@ export function resolveRescuingPartner(report?: Record<string, any> | null): Res
   const displayName = orgName || knownMatch?.name || ''
   if (!displayName) return null
 
-  const resolvedLogo =
-    publicPhotoUrl(report.org_logo_r2_key) || knownMatch?.logoUrl || undefined
+  const remoteLogo = publicPhotoUrl(report.org_logo_r2_key) || undefined
+  const knownLogo = knownMatch?.logoUrl || undefined
+  const resolvedLogo = remoteLogo || knownLogo
+  const fallbackLogoUrl =
+    remoteLogo && knownLogo && knownLogo !== remoteLogo ? knownLogo : undefined
 
   const cities = Array.isArray(report.org_service_cities)
     ? report.org_service_cities.filter((c: unknown): c is string => typeof c === 'string' && c.trim().length > 0)
@@ -254,6 +258,7 @@ export function resolveRescuingPartner(report?: Record<string, any> | null): Res
     tag: knownMatch?.tag || 'Rescue Partner',
     region,
     logoUrl: resolvedLogo,
+    fallbackLogoUrl,
     socialUrl,
     facebookUrl,
     instagramUrl,

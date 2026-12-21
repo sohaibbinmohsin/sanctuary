@@ -29,6 +29,7 @@ import {
   extractCaseNumber,
   resolveRescuingPartner,
   getTrackingNotice,
+  type RescuingPartner,
 } from '@/features/reports/domain/partners'
 import { SanctuaryFooter } from '@/shared/ui/SanctuaryFooter'
 import { ReportLocationMap } from '@/features/reports/components/ReportLocationMap'
@@ -118,6 +119,45 @@ function getStageTimestamp(
     val = report.updated_at
   }
   return formatStageTimestamp(val)
+}
+
+function PartnerLogo({ partner }: { partner: RescuingPartner }) {
+  const fallbackSrc = partner.fallbackLogoUrl
+  const [src, setSrc] = useState(partner.logoUrl)
+  const [showInitials, setShowInitials] = useState(!partner.logoUrl)
+
+  useEffect(() => {
+    setSrc(partner.logoUrl)
+    setShowInitials(!partner.logoUrl)
+  }, [partner.logoUrl, partner.fallbackLogoUrl])
+
+  if (showInitials || !src) {
+    return (
+      <div
+        className="public-track__rescuer-logo public-track__rescuer-logo--fallback"
+        aria-hidden
+      >
+        {partner.initials || partner.name.slice(0, 2).toUpperCase()}
+      </div>
+    )
+  }
+
+  return (
+    <img
+      src={src}
+      alt={`${partner.name} logo`}
+      className="public-track__rescuer-logo"
+      width={52}
+      height={52}
+      onError={() => {
+        if (fallbackSrc && src !== fallbackSrc) {
+          setSrc(fallbackSrc)
+          return
+        }
+        setShowInitials(true)
+      }}
+    />
+  )
 }
 
 export function PublicReportTrackScreen() {
@@ -827,22 +867,7 @@ export function PublicReportTrackScreen() {
                   <div className="public-track__rescuer-card">
                     <div className="public-track__rescuer-content">
                       <div className="public-track__rescuer-header">
-                        {partner.logoUrl ? (
-                          <img
-                            src={partner.logoUrl}
-                            alt={`${partner.name} logo`}
-                            className="public-track__rescuer-logo"
-                            width={52}
-                            height={52}
-                          />
-                        ) : (
-                          <div
-                            className="public-track__rescuer-logo public-track__rescuer-logo--fallback"
-                            aria-hidden
-                          >
-                            {partner.initials || partner.name.slice(0, 2).toUpperCase()}
-                          </div>
-                        )}
+                        <PartnerLogo partner={partner} />
                         <div className="public-track__rescuer-meta">
                           <h4 className="public-track__rescuer-name">{partner.name}</h4>
                           {partner.region ? (
