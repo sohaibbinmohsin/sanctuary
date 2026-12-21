@@ -35,10 +35,11 @@ describe('PublicLossReportScreen', () => {
     expect(screen.queryByText(/only cats/i)).not.toBeInTheDocument()
   })
 
-  it('links to the privacy and terms pages', () => {
+  it('keeps privacy and terms off the intro', () => {
     renderForm()
-    expect(screen.getByRole('link', { name: /privacy/i })).toHaveAttribute('href', '/privacy')
-    expect(screen.getByRole('link', { name: /terms/i })).toHaveAttribute('href', '/terms')
+    expect(screen.queryByRole('link', { name: /privacy/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /terms/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/by submitting, you agree/i)).not.toBeInTheDocument()
   })
 
   it('lets people add photos or videos and requires at least one media file', () => {
@@ -165,6 +166,10 @@ describe('PublicLossReportScreen', () => {
     expect(submit).toBeInTheDocument()
     expect(submit.querySelector('svg')).not.toBeNull()
     expect(screen.queryByRole('button', { name: /send privately/i })).not.toBeInTheDocument()
+
+    expect(screen.getByText(/by submitting, you agree to the/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /terms of use/i })).toHaveAttribute('href', '/terms')
+    expect(screen.getByRole('link', { name: /privacy policy/i })).toHaveAttribute('href', '/privacy')
   })
 
   it('requires the sharing acknowledgement before submit', () => {

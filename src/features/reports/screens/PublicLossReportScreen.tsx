@@ -371,11 +371,6 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
               We will not publish your name or phone number.
               If this helps stop an outbreak, Sanctuary may share these details with vets and researchers.
             </p>
-            <p className="loss-report__legal">
-              <Link to="/privacy">Privacy</Link>
-              {' · '}
-              <Link to="/terms">Terms</Link>
-            </p>
           </div>
 
           <div className="public-report__content">
@@ -593,10 +588,9 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
                     researchers, and will not publish my name or phone number.
                   </span>
                 </label>
-                <p className="loss-report__legal">
-                  <Link to="/privacy">Privacy</Link>
-                  {' · '}
-                  <Link to="/terms">Terms</Link>
+                <p className="public-report__legal">
+                  By submitting, you agree to the <Link to="/terms">Terms of use</Link> and{' '}
+                  <Link to="/privacy">Privacy policy</Link>.
                 </p>
                 {error ? <p className="public-report__error">{error}</p> : null}
                 <div className="public-report__actions public-report__actions--split">
