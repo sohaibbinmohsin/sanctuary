@@ -25,7 +25,16 @@ import {
   type CurrencyCode,
   type LedgerDirection,
 } from '@/features/ledger/domain/ledger'
-import type { LedgerCategoryRecord } from '@/features/sync/powersync/schema'
+import type {
+  LedgerCategoryRecord,
+  MembershipTypeRecord,
+} from '@/features/sync/powersync/schema'
+import {
+  archiveMembershipType,
+  createMembershipType,
+  listMembershipTypes,
+  renameMembershipType,
+} from '@/features/donors/domain/membershipTypes'
 import { useCurrentMember } from '@/shared/hooks/useCurrentMember'
 import {
   clearPartnerLogo,
@@ -65,13 +74,20 @@ export function SettingsScreen() {
   const confirm = useConfirm()
   const [statuses, setStatuses] = useState<AnimalStatus[]>([])
   const [categories, setCategories] = useState<LedgerCategoryRecord[]>([])
+  const [membershipTypes, setMembershipTypes] = useState<MembershipTypeRecord[]>(
+    [],
+  )
   const [newStatus, setNewStatus] = useState('')
   const [newStatusInCare, setNewStatusInCare] = useState<'1' | '0'>('1')
   const [newCategory, setNewCategory] = useState('')
   const [newCategoryDirection, setNewCategoryDirection] =
     useState<LedgerDirection>('out')
+  const [newMembershipType, setNewMembershipType] = useState('')
   const [statusError, setStatusError] = useState<string | null>(null)
   const [categoryError, setCategoryError] = useState<string | null>(null)
+  const [membershipTypeError, setMembershipTypeError] = useState<string | null>(
+    null,
+  )
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [logoBusy, setLogoBusy] = useState(false)
   const [logoError, setLogoError] = useState<string | null>(null)
@@ -93,6 +109,7 @@ export function SettingsScreen() {
   const [editingBranding, setEditingBranding] = useState(false)
   const [editingStatuses, setEditingStatuses] = useState(false)
   const [editingCategories, setEditingCategories] = useState(false)
+  const [editingMembershipTypes, setEditingMembershipTypes] = useState(false)
 
   const { data: orgRows } = useQuery<{
     logo_r2_key: string | null
@@ -120,6 +137,7 @@ export function SettingsScreen() {
     if (!db || !member) return
     setStatuses(await listStatuses(db, member.orgId, true))
     setCategories(await listLedgerCategories(db, member.orgId, true))
+    setMembershipTypes(await listMembershipTypes(db, member.orgId, true))
   }
 
   useEffect(() => {
@@ -962,6 +980,125 @@ export function SettingsScreen() {
             />
           )}
         </div>
+        )}
+
+        {(playground || member?.hasModule('donors')) && (
+          <div className="panel stack">
+            <SettingsCardHead
+              title="Membership types"
+              description={
+                editingMembershipTypes
+                  ? 'Labels for monthly donor commitments.'
+                  : 'Membership type labels.'
+              }
+              editing={editingMembershipTypes}
+              onToggle={() => setEditingMembershipTypes((open) => !open)}
+            />
+            {editingMembershipTypes ? (
+              <div className="stack">
+                <form
+                  className="stack"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (!db || !member || !newMembershipType.trim()) return
+                    setMembershipTypeError(null)
+                    void createMembershipType(db, {
+                      orgId: member.orgId,
+                      label: newMembershipType,
+                    })
+                      .then(async () => {
+                        setNewMembershipType('')
+                        await reload()
+                      })
+                      .catch((err) => {
+                        setMembershipTypeError(
+                          err instanceof Error
+                            ? err.message
+                            : 'Could not add type.',
+                        )
+                      })
+                  }}
+                >
+                  <div className="row">
+                    <input
+                      placeholder="New membership type"
+                      value={newMembershipType}
+                      onChange={(e) => {
+                        setNewMembershipType(e.target.value)
+                        if (membershipTypeError) setMembershipTypeError(null)
+                      }}
+                      aria-label="New membership type"
+                      style={{ flex: 1, minWidth: '8rem' }}
+                    />
+                    <Button type="submit" variant="secondary">
+                      Add
+                    </Button>
+                  </div>
+                  {membershipTypeError ? (
+                    <p className="form-error">{membershipTypeError}</p>
+                  ) : null}
+                </form>
+                {membershipTypes
+                  .filter((t) => !t.archived)
+                  .map((t) => (
+                    <div className="list-item row" key={t.id}>
+                      <input
+                        value={t.label ?? ''}
+                        onChange={(e) => {
+                          const label = e.target.value
+                          setMembershipTypes((prev) =>
+                            prev.map((x) =>
+                              x.id === t.id ? { ...x, label } : x,
+                            ),
+                          )
+                        }}
+                        onBlur={(e) => {
+                          if (!db) return
+                          void renameMembershipType(db, t.id, e.target.value)
+                        }}
+                        aria-label="Membership type name"
+                        style={{ flex: 1, minWidth: '6rem' }}
+                      />
+                      <Button
+                        type="button"
+                        variant="danger-ghost"
+                        onClick={() => {
+                          if (!db) return
+                          void (async () => {
+                            const ok = await confirm({
+                              title: `Hide "${t.label}"?`,
+                              body: 'It will no longer show when adding donors.',
+                              confirmLabel: 'Hide type',
+                              tone: 'danger',
+                            })
+                            if (!ok) return
+                            await archiveMembershipType(db, t.id)
+                            await reload()
+                          })()
+                        }}
+                      >
+                        Hide
+                      </Button>
+                    </div>
+                  ))}
+              </div>
+            ) : (
+              <SettingsCatalog
+                empty="No membership types yet."
+                groups={[
+                  {
+                    label: 'Active',
+                    items: membershipTypes
+                      .filter((t) => !t.archived)
+                      .map((t) => ({
+                        id: t.id,
+                        name: t.label ?? 'Type',
+                      })),
+                  },
+                ]}
+              />
+            )}
+          </div>
         )}
       </div>
 
