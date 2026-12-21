@@ -37,6 +37,25 @@ describe('PrivacyScreen', () => {
     ).toBe(true)
   })
 
+  it('covers the loss form at /report/loss, including media, place, time, questions, and outbreak sharing', () => {
+    renderPage(<PrivacyScreen />)
+    const body = document.body.textContent || ''
+    expect(body).toMatch(/\/report\/loss|loss form|We're sorry for your loss/i)
+    expect(body).toMatch(/photos/i)
+    expect(body).toMatch(/videos/i)
+    expect(body).toMatch(/audio/i)
+    expect(body).toMatch(/place/i)
+    expect(body).toMatch(/time|when the animal was found/i)
+    expect(body).toMatch(/what the animal ate/i)
+    expect(body).toMatch(/medicine, dewormer, or vaccine/i)
+    expect(body).toMatch(/new food, treat, water, or litter/i)
+    expect(body).toMatch(/other animals/i)
+    expect(body).toMatch(/vets and researchers/i)
+    expect(body).toMatch(/will not publish (your|the reporter's) name or phone/i)
+    expect(body).toMatch(/CNIC/)
+    expect(body).toMatch(/notes/i)
+  })
+
   it('links to the terms page and the report form', () => {
     renderPage(<PrivacyScreen />)
     expect(screen.getAllByRole('link', { name: /terms of use/i }).some((link) => link.getAttribute('href') === '/terms')).toBe(true)
@@ -62,6 +81,19 @@ describe('TermsScreen', () => {
     expect(body).toMatch(/false reports/i)
     expect(body).toMatch(/responding partners/i)
     expect(screen.getAllByText(/The Mohsin Project/).length).toBeGreaterThan(0)
+  })
+
+  it('covers the loss form and outbreak sharing with vets and researchers', () => {
+    renderPage(<TermsScreen />)
+    const body = document.body.textContent || ''
+    expect(body).toMatch(/\/report\/loss|loss form|We're sorry for your loss/i)
+    expect(body).toMatch(/photos/i)
+    expect(body).toMatch(/videos/i)
+    expect(body).toMatch(/audio/i)
+    expect(body).toMatch(/vets and researchers/i)
+    expect(body).toMatch(/will not publish (your|the reporter's) name or phone/i)
+    expect(body).toMatch(/false reports/i)
+    expect(body).toMatch(/request for help/i)
   })
 
   it('links to the privacy page', () => {
