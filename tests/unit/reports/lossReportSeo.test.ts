@@ -25,6 +25,17 @@ describe('loss report indexing', () => {
     expect(seoMeta).toMatch(/route === ['"]loss['"]/)
     expect(seoMeta).toContain('noindex, nofollow')
   })
+
+  it('uses a dedicated loss share image while keeping /report images unchanged', () => {
+    const ogPath = path.resolve(process.cwd(), 'public/og-loss.jpg')
+    expect(fs.existsSync(ogPath)).toBe(true)
+    expect(fs.statSync(ogPath).size).toBeGreaterThan(10 * 1024)
+
+    const seoMeta = fs.readFileSync(path.resolve(process.cwd(), 'api/seo-meta.js'), 'utf8')
+    expect(seoMeta).toContain('/og-loss.jpg')
+    expect(seoMeta).toContain('/og-report.jpg')
+    expect(LOSS_REPORT_SEO.ogImage).toBe('/og-loss.jpg')
+  })
 })
 
 describe('useLossReportSeo', () => {
@@ -45,6 +56,12 @@ describe('useLossReportSeo', () => {
     expect(LOSS_REPORT_SEO.title).toMatch(/sorry for your loss/i)
     expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe(
       'noindex, nofollow',
+    )
+    expect(document.querySelector('meta[property="og:image"]')?.getAttribute('content')).toBe(
+      '/og-loss.jpg',
+    )
+    expect(document.querySelector('meta[name="twitter:image"]')?.getAttribute('content')).toBe(
+      '/og-loss.jpg',
     )
     unmount()
     expect(document.title).toBe(originalTitle)

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Camera, ImageSquare, Trash, X } from '@phosphor-icons/react'
+import { Camera, ImageSquare, Lock, Trash, X } from '@phosphor-icons/react'
 import { compressImage, requestPublicLossUpload } from '@/shared/lib/r2/upload'
 import { LossAnswerField, type LossAudioClip } from '@/features/reports/components/public/LossAnswerField'
 import {
@@ -339,7 +339,7 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
               We're sorry for your loss
             </h1>
             <p className="public-report__subtitle">
-              If an animal has died, you can share what happened here. Any animal is welcome.
+              If an animal has died, you can share what happened here.
               Your notes stay private and help us care for others.
             </p>
           </div>
@@ -547,7 +547,8 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
                     className="public-report__btn public-report__btn--primary"
                     disabled={submitting}
                   >
-                    {submitting ? 'Sending…' : 'Send privately'}
+                    <Lock size={16} weight="bold" aria-hidden />
+                    {submitting ? 'Submitting…' : 'Submit'}
                   </button>
                 </div>
               </form>

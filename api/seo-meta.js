@@ -60,7 +60,7 @@ export default async function handler(req, res) {
       ? `Sanctuary | Track Rescue Case #${caseId || '...'}`
       : 'Sanctuary | Report an Animal in Distress'
   const description = isLoss
-    ? 'A private place to share what happened after an animal has died. Any animal is welcome. Staff use these notes to understand patterns and care for others.'
+    ? 'A private place to share what happened after an animal has died. Staff use these notes to understand patterns and care for others.'
     : isTrack
       ? `Live dispatch and rescue tracking for Case #${caseId || '...'}. Real-time updates from field teams.`
       : 'Emergency animal rescue reporting network. Log an injured, sick, or distressed animal with photos and location for rapid responder dispatch.'
@@ -69,7 +69,11 @@ export default async function handler(req, res) {
     : isTrack
       ? `${ORIGIN}/report/track/${caseId}`
       : `${ORIGIN}/report`
-  const ogImage = isTrack ? `${ORIGIN}/og-track.jpg` : `${ORIGIN}/og-report.jpg`
+  const ogImage = isLoss
+    ? `${ORIGIN}/og-loss.jpg`
+    : isTrack
+      ? `${ORIGIN}/og-track.jpg`
+      : `${ORIGIN}/og-report.jpg`
   const robotsValue =
     !isTrack && !isLoss && ALLOW_REPORT_INDEXING ? 'index, follow' : 'noindex, nofollow'
 
