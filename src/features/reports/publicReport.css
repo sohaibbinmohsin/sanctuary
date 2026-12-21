@@ -1210,6 +1210,10 @@ input#report-area::-webkit-calendar-picker-indicator {
   flex-shrink: 0;
 }
 
+.public-track__rescuer-logo[data-logo-state='loading'] {
+  opacity: 0;
+}
+
 .public-track__rescuer-meta {
   display: flex;
   flex-direction: column;

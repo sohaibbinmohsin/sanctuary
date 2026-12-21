@@ -57,8 +57,9 @@ describe('PublicReportTrackScreen partner logo', () => {
     )
     renderTrack('PUB-R128')
     await screen.findByRole('heading', { level: 1, name: 'Case #128' })
-    const logo = screen.getByRole('img', { name: 'Police Animal Rescue Center logo' })
+    const logo = document.querySelector('img.public-track__rescuer-logo')
     expect(logo).toHaveAttribute('src', parcRemoteLogo)
+    expect(logo).toHaveAttribute('alt', '')
   })
 
   it('falls back to the known partner logo when the organization logo fails to load', async () => {
@@ -68,13 +69,15 @@ describe('PublicReportTrackScreen partner logo', () => {
     )
     renderTrack('PUB-R128')
     await screen.findByRole('heading', { level: 1, name: 'Case #128' })
-    const logo = screen.getByRole('img', { name: 'Police Animal Rescue Center logo' })
-    fireEvent.error(logo)
-    expect(screen.getByRole('img', { name: 'Police Animal Rescue Center logo' })).toHaveAttribute(
+    const logo = document.querySelector('img.public-track__rescuer-logo')
+    expect(logo).not.toBeNull()
+    fireEvent.error(logo as Element)
+    expect(document.querySelector('img.public-track__rescuer-logo')).toHaveAttribute(
       'src',
       '/partners/partner-parc.png',
     )
     expect(screen.queryByText('PARC')).toBeNull()
+    expect(screen.queryByAltText('Police Animal Rescue Center logo')).toBeNull()
   })
 
   it('shows initials instead of a broken image when every partner logo fails', async () => {
@@ -84,10 +87,11 @@ describe('PublicReportTrackScreen partner logo', () => {
     )
     renderTrack('PUB-R128')
     await screen.findByRole('heading', { level: 1, name: 'Case #128' })
-    fireEvent.error(screen.getByRole('img', { name: 'Police Animal Rescue Center logo' }))
-    fireEvent.error(screen.getByRole('img', { name: 'Police Animal Rescue Center logo' }))
-    expect(screen.queryByRole('img', { name: 'Police Animal Rescue Center logo' })).toBeNull()
+    fireEvent.error(document.querySelector('img.public-track__rescuer-logo') as Element)
+    fireEvent.error(document.querySelector('img.public-track__rescuer-logo') as Element)
+    expect(document.querySelector('img.public-track__rescuer-logo')).toBeNull()
     expect(screen.queryByAltText('Police Animal Rescue Center logo')).toBeNull()
+    expect(screen.queryByAltText('Police')).toBeNull()
     expect(screen.getByText('PARC')).toBeInTheDocument()
     expect(screen.getByText('Police Animal Rescue Center')).toBeInTheDocument()
   })
@@ -109,8 +113,8 @@ describe('PublicReportTrackScreen partner logo', () => {
     )
     renderTrack('PUB-R300')
     await screen.findByRole('heading', { level: 1, name: 'Case #300' })
-    fireEvent.error(screen.getByRole('img', { name: 'City Wildlife Unit logo' }))
-    expect(screen.queryByRole('img', { name: 'City Wildlife Unit logo' })).toBeNull()
+    fireEvent.error(document.querySelector('img.public-track__rescuer-logo') as Element)
+    expect(document.querySelector('img.public-track__rescuer-logo')).toBeNull()
     expect(screen.queryByAltText('City Wildlife Unit logo')).toBeNull()
     expect(screen.getByText('CWU')).toBeInTheDocument()
     expect(screen.getByText('City Wildlife Unit')).toBeInTheDocument()

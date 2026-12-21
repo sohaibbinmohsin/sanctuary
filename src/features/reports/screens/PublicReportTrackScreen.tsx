@@ -125,11 +125,62 @@ function PartnerLogo({ partner }: { partner: RescuingPartner }) {
   const fallbackSrc = partner.fallbackLogoUrl
   const [src, setSrc] = useState(partner.logoUrl)
   const [showInitials, setShowInitials] = useState(!partner.logoUrl)
+  const [loaded, setLoaded] = useState(false)
+  const imgRef = useRef<HTMLImageElement | null>(null)
+  const srcRef = useRef(src)
+  const fallbackRef = useRef(fallbackSrc)
+  srcRef.current = src
+  fallbackRef.current = fallbackSrc
+
+  const recoverFromFailedLogo = () => {
+    const current = srcRef.current
+    const fallback = fallbackRef.current
+    setLoaded(false)
+    if (fallback && current !== fallback) {
+      setSrc(fallback)
+      return
+    }
+    setShowInitials(true)
+  }
+
+  const inspectLogoElement = (img: HTMLImageElement | null) => {
+    if (!img || !img.complete) return
+    if (img.naturalWidth > 0) {
+      setLoaded(true)
+      return
+    }
+    recoverFromFailedLogo()
+  }
 
   useEffect(() => {
     setSrc(partner.logoUrl)
     setShowInitials(!partner.logoUrl)
+    setLoaded(false)
   }, [partner.logoUrl, partner.fallbackLogoUrl])
+
+  useEffect(() => {
+    if (showInitials || !src) return
+    // Give the browser a turn to start the new request after src changes.
+    // A previously failed image can briefly stay complete with naturalWidth 0.
+    const start = window.setTimeout(() => {
+      inspectLogoElement(imgRef.current)
+    }, 0)
+    const timer = window.setInterval(() => {
+      const img = imgRef.current
+      if (!img || !img.complete) return
+      if (img.naturalWidth > 0) {
+        setLoaded(true)
+        window.clearInterval(timer)
+        return
+      }
+      recoverFromFailedLogo()
+      window.clearInterval(timer)
+    }, 50)
+    return () => {
+      window.clearTimeout(start)
+      window.clearInterval(timer)
+    }
+  }, [src, showInitials])
 
   if (showInitials || !src) {
     return (
@@ -144,18 +195,16 @@ function PartnerLogo({ partner }: { partner: RescuingPartner }) {
 
   return (
     <img
+      key={src}
+      ref={imgRef}
       src={src}
-      alt={`${partner.name} logo`}
+      alt=""
       className="public-track__rescuer-logo"
+      data-logo-state={loaded ? 'loaded' : 'loading'}
       width={52}
       height={52}
-      onError={() => {
-        if (fallbackSrc && src !== fallbackSrc) {
-          setSrc(fallbackSrc)
-          return
-        }
-        setShowInitials(true)
-      }}
+      onLoad={() => setLoaded(true)}
+      onError={recoverFromFailedLogo}
     />
   )
 }
