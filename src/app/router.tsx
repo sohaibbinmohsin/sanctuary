@@ -7,6 +7,7 @@ import {
   CurrencyCircleDollar,
   ChartBar,
   GearSix,
+  HandHeart,
   MegaphoneSimple,
 } from '@phosphor-icons/react'
 import type { AppModuleId } from '@/shared/domain/modules'
@@ -28,6 +29,9 @@ import { AnimalIntakeScreen } from '@/features/animals/screens/AnimalIntakeScree
 import { AnimalDetailScreen } from '@/features/animals/screens/AnimalDetailScreen'
 import { LedgerScreen } from '@/features/ledger/screens/LedgerScreen'
 import { LedgerEntryScreen } from '@/features/ledger/screens/LedgerEntryScreen'
+import { DonorsListScreen } from '@/features/donors/screens/DonorsListScreen'
+import { DonorFormScreen } from '@/features/donors/screens/DonorFormScreen'
+import { DonorDetailScreen } from '@/features/donors/screens/DonorDetailScreen'
 import { DashboardScreen } from '@/features/dashboard/screens/DashboardScreen'
 import { ReportsListScreen } from '@/features/reports/screens/ReportsListScreen'
 import { ReportIntakeScreen } from '@/features/reports/screens/ReportIntakeScreen'
@@ -62,6 +66,7 @@ const MODULE_NAV_DEFINITIONS: readonly (NavItemDef & { moduleId: AppModuleId })[
   { moduleId: 'reports', to: '/reports', label: 'Reports', icon: MegaphoneSimple },
   { moduleId: 'animals', to: '/animals', label: 'Animals', icon: Cat },
   { moduleId: 'ledger', to: '/ledger', label: 'Ledger', icon: CurrencyCircleDollar },
+  { moduleId: 'donors', to: '/donors', label: 'Donors', icon: HandHeart },
   { moduleId: 'checklist', to: '/checklist', label: 'Checklist', icon: CheckSquare },
 ] as const
 
@@ -74,6 +79,7 @@ const BASE_SIDEBAR_NAV: readonly NavItemDef[] = [
 function getFallbackModuleRoute(hasModule?: (m: AppModuleId) => boolean): string {
   if (!hasModule) return '/reports'
   for (const item of MODULE_NAV_DEFINITIONS) {
+    if (item.moduleId === 'donors') continue
     if (hasModule(item.moduleId)) {
       return item.to
     }
@@ -110,7 +116,10 @@ function NavItems({
             key={to}
             to={to}
             end={
-              to === '/animals' || to === '/ledger' || to === '/reports'
+              to === '/animals' ||
+              to === '/ledger' ||
+              to === '/reports' ||
+              to === '/donors'
                 ? false
                 : undefined
             }
@@ -468,6 +477,12 @@ function AppShellContent() {
             <Route path="/ledger" element={<LedgerScreen />} />
             <Route path="/ledger/new" element={<LedgerEntryScreen />} />
             <Route path="/ledger/:id" element={<LedgerEntryScreen />} />
+
+            {/* Donors module */}
+            <Route path="/donors" element={<DonorsListScreen />} />
+            <Route path="/donors/new" element={<DonorFormScreen />} />
+            <Route path="/donors/:id/edit" element={<DonorFormScreen />} />
+            <Route path="/donors/:id" element={<DonorDetailScreen />} />
 
             {/* Checklist module */}
             <Route path="/checklist" element={<ChecklistScreen />} />
