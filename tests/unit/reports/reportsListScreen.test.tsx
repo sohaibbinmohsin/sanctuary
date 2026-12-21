@@ -371,6 +371,33 @@ describe('ReportsListScreen', () => {
     expect(screen.queryByRole('button', { name: /^Attended/i })).not.toBeInTheDocument()
   })
 
+  it('selects In progress from the label without opening the stage picker', async () => {
+    mockInProgressStageReports()
+
+    render(
+      <MemoryRouter>
+        <ReportsListScreen />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('PARC-R401')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^All$/i }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /^All$/i })).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /In progress/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /^In progress/i })).toHaveAttribute('aria-pressed', 'true')
+    })
+    expect(screen.queryByRole('group', { name: 'In progress stages' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('PARC-R401')).toBeInTheDocument()
+    expect(screen.getByText('PARC-R402')).toBeInTheDocument()
+    expect(screen.getByText('PARC-R403')).toBeInTheDocument()
+  })
+
   it('opens the In progress stage dropdown as a card on desktop', async () => {
     mockInProgressStageReports()
 
@@ -381,7 +408,7 @@ describe('ReportsListScreen', () => {
     )
 
     expect(await screen.findByText('PARC-R401')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /In progress/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open stage filter' }))
 
     const card = await screen.findByRole('group', { name: 'In progress stages' })
     expect(card).toHaveClass('reports-stage-filter__card')
@@ -403,7 +430,7 @@ describe('ReportsListScreen', () => {
     )
 
     expect(await screen.findByText('PARC-R401')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /In progress/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open stage filter' }))
 
     const sheet = await screen.findByRole('dialog')
     expect(sheet).toBeInTheDocument()
@@ -427,7 +454,7 @@ describe('ReportsListScreen', () => {
     expect(screen.getByText('PARC-R402')).toBeInTheDocument()
     expect(screen.getByText('PARC-R403')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /In progress/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open stage filter' }))
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Accepted' }))
 
     await waitFor(() => {
@@ -459,7 +486,7 @@ describe('ReportsListScreen', () => {
     )
 
     expect(await screen.findByText('PARC-R401')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /In progress/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open stage filter' }))
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Dispatched' }))
 
     await waitFor(() => {

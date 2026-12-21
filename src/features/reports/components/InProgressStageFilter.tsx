@@ -37,7 +37,7 @@ export function InProgressStageFilter({
 }: InProgressStageFilterProps) {
   const isMobile = useIsMobile()
   const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
+  const triggerRef = useRef<HTMLDivElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
   const [cardPos, setCardPos] = useState({ top: 0, left: 0 })
   const label = formatInProgressFilterLabel(selectedStages)
@@ -104,34 +104,39 @@ export function InProgressStageFilter({
   )
 
   return (
-    <div className="reports-stage-filter">
-      <button
-        ref={triggerRef}
-        type="button"
-        className={`chip chip--menu${selected ? ' chip--active' : ''}`}
-        aria-pressed={selected}
-        aria-expanded={selected ? open : undefined}
-        aria-haspopup={selected ? (isMobile ? 'dialog' : 'true') : undefined}
-        onClick={() => {
-          if (!selected) {
-            onSelect()
-            setOpen(true)
-            return
-          }
-          setOpen((current) => !current)
-        }}
-      >
-        <span>{label}</span>
-        {count > 0 && <span className="chip-counter">{count}</span>}
-        {selected ? (
+    <div className="reports-stage-filter" ref={triggerRef}>
+      <div className={`reports-stage-filter__control${selected ? ' reports-stage-filter__control--active' : ''}`}>
+        <button
+          type="button"
+          className={`chip chip--menu reports-stage-filter__label${selected ? ' chip--active' : ''}`}
+          aria-pressed={selected}
+          onClick={() => {
+            if (!selected) onSelect()
+            setOpen(false)
+          }}
+        >
+          <span>{label}</span>
+          {count > 0 && <span className="chip-counter">{count}</span>}
+        </button>
+        <button
+          type="button"
+          className={`chip reports-stage-filter__toggle${selected ? ' chip--active' : ''}`}
+          aria-label="Open stage filter"
+          aria-expanded={open}
+          aria-haspopup={isMobile ? 'dialog' : 'true'}
+          onClick={() => {
+            if (!selected) onSelect()
+            setOpen((current) => (selected ? !current : true))
+          }}
+        >
           <CaretDown
             size={14}
             weight="bold"
             aria-hidden
             className={open ? 'filter-menu__caret filter-menu__caret--open' : 'filter-menu__caret'}
           />
-        ) : null}
-      </button>
+        </button>
+      </div>
 
       {selected && open && !isMobile
         ? createPortal(
