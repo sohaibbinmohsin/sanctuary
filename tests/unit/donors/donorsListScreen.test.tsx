@@ -1,0 +1,46 @@
+import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
+import { DonorsListScreen } from '@/features/donors/screens/DonorsListScreen'
+
+vi.mock('@/shared/hooks/useDb', () => ({ useDb: () => ({}) }))
+vi.mock('@/shared/hooks/useCurrentMember', () => ({
+  useCurrentMember: () => ({
+    member: {
+      orgId: 'org-1',
+      currency: 'PKR',
+      hasModule: () => true,
+    },
+  }),
+}))
+vi.mock('@/features/donors/domain/donors', () => ({
+  listDonors: vi.fn(async () => [
+    {
+      id: 'donor-1',
+      display_name: 'Member A',
+      membership_type_label: 'Type One',
+      monthly_amount_cents: 500000,
+      currency: 'PKR',
+      archived: 0,
+    },
+  ]),
+}))
+
+describe('DonorsListScreen', () => {
+  it('shows name, membership type, and monthly amount', async () => {
+    render(
+      <MemoryRouter>
+        <DonorsListScreen />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('heading', { name: 'Donors' })).toBeInTheDocument()
+    expect(screen.getByText('monthly commitments for this shelter.')).toBeInTheDocument()
+    expect(await screen.findByText('Member A')).toBeInTheDocument()
+    expect(screen.getByText('Type One')).toBeInTheDocument()
+    expect(screen.getByText(/PKR/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add donor' })).toHaveAttribute(
+      'href',
+      '/donors/new',
+    )
+  })
+})
