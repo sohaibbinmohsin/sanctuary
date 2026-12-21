@@ -224,8 +224,16 @@ export function PublicReportTrackScreen() {
         }
       }
 
-      // 2. Query remote public tracker RPC when not found in local DB
-      if (!fetchedReport && typeof supabase?.rpc === 'function') {
+      // Local PowerSync rows have org_id and no org_name. Keep the public RPC
+      // so the accepting partner can still resolve after Logged.
+      const localReportMissingOrgName =
+        Boolean(fetchedReport) &&
+        Boolean(String(fetchedReport?.org_id || '').trim()) &&
+        !String(fetchedReport?.org_name || '').trim()
+
+      // 2. Query remote public tracker RPC when not found in local DB, or when
+      // the local row cannot name the accepting organization.
+      if ((!fetchedReport || localReportMissingOrgName) && typeof supabase?.rpc === 'function') {
         try {
           const { data, error } = await supabase.rpc('get_public_report_by_number', {
             p_report_number: reportNumber,
@@ -235,7 +243,7 @@ export function PublicReportTrackScreen() {
             if (Array.isArray(fetchedReport.photos) && fetchedReport.photos.length > 0) {
               fetchedPhotos = fetchedReport.photos
             }
-          } else if (!error && data == null) {
+          } else if (!error && data == null && !localReportMissingOrgName) {
             rpcConfirmedNotFound = true
             try {
               const raw = localStorage.getItem('sanctuary_public_reports_v1')
