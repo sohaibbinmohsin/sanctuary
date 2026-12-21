@@ -6,9 +6,11 @@ import {
   rescueReportsToCsv,
   checklistsToCsv,
   animalRelationshipsToCsv,
+  donorsToCsv,
   type RescueReportCsvRow,
   type ChecklistCsvRow,
   type AnimalRelationshipCsvRow,
+  type DonorCsvRow,
 } from '@/shared/lib/export/csv'
 import {
   buildReportWorkbook,
@@ -29,6 +31,7 @@ export type DataControlsDatasetSelection = {
   treatments: boolean
   ledger: boolean
   checklists: boolean
+  donors: boolean
 }
 
 export type DataControlsExportOptions = {
@@ -124,6 +127,21 @@ type RawLedgerRow = {
   currency: string | null
   notes: string | null
   shelter_code: string | null
+  donor_name: string | null
+}
+
+type RawDonorRow = {
+  id: string
+  display_name: string
+  membership_type: string | null
+  monthly_amount_cents: number | null
+  currency: string | null
+  archived: number | null
+}
+
+type RawDonorReceivedMonthRow = {
+  donor_id: string
+  month: string
 }
 
 function appendDateRange(
@@ -479,10 +497,11 @@ export async function runDataControlsExport(
     appendDateRange(clauses, params, 'e.entry_date', options.dateFrom, options.dateTo)
 
     const ledger = await db.getAll<RawLedgerRow>(
-      `SELECT e.id, e.entry_date, e.direction, c.label as category, e.amount_cents, e.currency, e.notes, a.shelter_code
+      `SELECT e.id, e.entry_date, e.direction, c.label as category, e.amount_cents, e.currency, e.notes, a.shelter_code, d.display_name as donor_name
        FROM ledger_entries e
        LEFT JOIN ledger_categories c ON c.id = e.category_id
        LEFT JOIN animals a ON a.id = e.animal_id
+       LEFT JOIN donors d ON d.id = e.donor_id
        WHERE ${clauses.join(' AND ')}
        ORDER BY e.entry_date DESC`,
       params,
@@ -533,7 +552,46 @@ export async function runDataControlsExport(
     jsonFiles.push({ name: 'checklists.json', data: checks })
   }
 
-  // 6. Media fetching
+  // 6. Donors
+  if (options.datasets.donors) {
+    const clauses = ['d.org_id = ?']
+    const params: Array<string | number> = [orgContext.orgId]
+    if (!options.includeArchived) {
+      clauses.push('COALESCE(d.archived, 0) = 0')
+    }
+
+    const donors = await db.getAll<RawDonorRow>(
+      `SELECT d.id, d.display_name, t.label as membership_type, d.monthly_amount_cents, d.currency, d.archived
+       FROM donors d
+       LEFT JOIN membership_types t ON t.id = d.membership_type_id
+       WHERE ${clauses.join(' AND ')}
+       ORDER BY d.display_name ASC`,
+      params,
+    )
+    const receivedMonths = await db.getAll<RawDonorReceivedMonthRow>(
+      `SELECT donor_id, month FROM donor_received_months WHERE org_id = ? ORDER BY month ASC`,
+      [orgContext.orgId],
+    )
+    const monthsByDonor = new Map<string, string[]>()
+    for (const row of receivedMonths) {
+      const list = monthsByDonor.get(row.donor_id) ?? []
+      list.push(row.month)
+      monthsByDonor.set(row.donor_id, list)
+    }
+    const donorCsvRows: DonorCsvRow[] = donors.map((d) => ({
+      display_name: d.display_name,
+      membership_type: d.membership_type,
+      monthly_amount_cents: d.monthly_amount_cents,
+      currency: d.currency,
+      archived: d.archived ?? 0,
+      received_months: (monthsByDonor.get(d.id) ?? []).join(';') || null,
+    }))
+    counts.donors = donorCsvRows.length
+    csvFiles.push({ name: 'donors.csv', content: donorsToCsv(donorCsvRows) })
+    jsonFiles.push({ name: 'donors.json', data: donorCsvRows })
+  }
+
+  // 7. Media fetching
   let mediaFiles: Awaited<ReturnType<typeof fetchExportMedia>>['files'] = []
   let skippedMedia: SkippedMediaItem[] = []
   if (options.includeMedia && mediaItems.length > 0) {

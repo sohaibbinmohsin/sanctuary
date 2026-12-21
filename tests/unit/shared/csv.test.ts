@@ -6,6 +6,7 @@ import {
   rescueReportsToCsv,
   checklistsToCsv,
   animalRelationshipsToCsv,
+  donorsToCsv,
 } from '@/shared/lib/export/csv'
 
 describe('csv export', () => {
@@ -115,6 +116,22 @@ describe('csv export', () => {
       },
     ])
     expect(relCsv).toContain('mother_of')
+  })
+
+  it('exports donor display name and received months', () => {
+    const csv = donorsToCsv([
+      {
+        display_name: 'Member A',
+        membership_type: 'Type One',
+        monthly_amount_cents: 500000,
+        currency: 'PKR',
+        archived: 0,
+        received_months: '2026-11;2026-12',
+      },
+    ])
+    expect(csv.split('\n')[0]).toContain('display_name')
+    expect(csv).toContain('Member A')
+    expect(csv).toContain('2026-11;2026-12')
   })
 })
 

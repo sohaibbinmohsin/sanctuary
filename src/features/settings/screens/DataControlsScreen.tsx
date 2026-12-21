@@ -19,6 +19,7 @@ const FULL_DATASETS: DataControlsDatasetSelection = {
   treatments: true,
   ledger: true,
   checklists: true,
+  donors: true,
 }
 
 const REPORTS_ONLY_DATASETS: DataControlsDatasetSelection = {
@@ -27,6 +28,7 @@ const REPORTS_ONLY_DATASETS: DataControlsDatasetSelection = {
   treatments: false,
   ledger: false,
   checklists: false,
+  donors: false,
 }
 
 export function DataControlsScreen() {
@@ -238,7 +240,7 @@ export function DataControlsScreen() {
           <p className="section-label">Full shelter backup (.zip)</p>
           <p className="muted" style={{ margin: 0 }}>
             Includes all rescue reports (with multi-sheet Excel), animals, treatments,
-            ledger entries, checklists, and all photos/attachments. Large archives with
+            ledger entries, checklists, donors, and all photos/attachments. Large archives with
             many photos may take a moment.
           </p>
           <Button
@@ -324,6 +326,14 @@ export function DataControlsScreen() {
                     onChange={() => toggleDataset('checklists')}
                   />
                   <span>Checklists</span>
+                </label>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={datasets.donors}
+                    onChange={() => toggleDataset('donors')}
+                  />
+                  <span>Donors</span>
                 </label>
               </div>
             </div>
