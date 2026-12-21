@@ -17,6 +17,8 @@ describe('public slug', () => {
     expect(isReservedPublicSlug('login')).toBe(true)
     expect(isReservedPublicSlug('animals')).toBe(true)
     expect(isReservedPublicSlug('donors')).toBe(true)
+    expect(isReservedPublicSlug('privacy')).toBe(true)
+    expect(isReservedPublicSlug('terms')).toBe(true)
     expect(isReservedPublicSlug('tosc')).toBe(false)
   })
 

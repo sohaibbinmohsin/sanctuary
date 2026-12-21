@@ -124,6 +124,13 @@
   }
 }
 
+.sanctuary-footer__legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.1rem;
+  justify-content: center;
+}
+
 .sanctuary-footer__bottom a {
   color: rgba(227, 237, 230, 0.9);
   font-weight: 600;

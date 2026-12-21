@@ -54,6 +54,8 @@ describe('PublicReportScreen', () => {
     fireEvent.click(continueBtn)
 
     expect(screen.getByLabelText(/Mobile phone/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /privacy policy/i })).toHaveAttribute('href', '/privacy')
+    expect(screen.getByRole('link', { name: /terms of use/i })).toHaveAttribute('href', '/terms')
   })
 
   it('allows clicking previous step in progress indicator to go back', () => {

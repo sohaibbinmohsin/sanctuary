@@ -387,6 +387,8 @@ describe('PublicReportTrackScreen', () => {
     const footer = container.querySelector('.sanctuary-footer')
     expect(footer).toBeInTheDocument()
     expect(footer).toHaveAttribute('dir', 'ltr')
+    expect(footer?.querySelector('.sanctuary-footer__bottom a[href="mailto:hello@themohsinproject.org"]')).toBeNull()
+    expect(footer?.querySelector('.sanctuary-footer__legal a[href="/privacy"]')).not.toBeNull()
   })
 
   it('fetches public report remotely via get_public_report_by_number RPC when not in local DB or cache', async () => {
