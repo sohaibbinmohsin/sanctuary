@@ -20,6 +20,8 @@
   ],
   "rewrites": [
     { "source": "/report", "destination": "/api/seo-meta?route=report" },
+    { "source": "/report/loss", "destination": "/api/seo-meta?route=loss" },
+    { "source": "/report/loss/received/(.*)", "destination": "/api/seo-meta?route=loss" },
     { "source": "/report/track/(.*)", "destination": "/api/seo-meta?route=track&case=$1" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
