@@ -1,0 +1,89 @@
+.loss-report__lead,
+.loss-report__hint,
+.loss-report__audio-help,
+.loss-report__received-place {
+  margin: 0;
+  color: var(--color-muted, #577364);
+  font-size: var(--text-sm, 0.875rem);
+  line-height: 1.45;
+}
+
+.loss-report__answer {
+  margin-bottom: var(--space-4, 1rem);
+}
+
+.loss-report__audio-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.loss-report__audio-player {
+  width: min(100%, 16rem);
+  height: 2.25rem;
+}
+
+.loss-report__audio-clear {
+  border: 0;
+  background: transparent;
+  color: var(--color-forest, #2f5d3a);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.public-report__photo-thumb video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.loss-staff-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.loss-staff-list__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--color-border, #d7e0d8);
+  border-radius: var(--radius-md, 12px);
+  text-decoration: none;
+  color: inherit;
+  background: var(--color-white, #fff);
+}
+
+.loss-staff-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.loss-staff-detail__block h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+}
+
+.loss-staff-detail__block p {
+  margin: 0 0 0.4rem;
+}
+
+.loss-staff-detail__media {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.75rem;
+}
+
+.loss-staff-detail__media img,
+.loss-staff-detail__media video {
+  width: 100%;
+  border-radius: 10px;
+  background: #102016;
+}

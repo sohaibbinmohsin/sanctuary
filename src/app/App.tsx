@@ -7,6 +7,8 @@ import { LandingScreen } from '@/features/landing/LandingScreen'
 import { PublicShelterScreen } from '@/features/public/screens/PublicShelterScreen'
 import { PublicReportScreen } from '@/features/reports/screens/PublicReportScreen'
 import { PublicReportTrackScreen } from '@/features/reports/screens/PublicReportTrackScreen'
+import { PublicLossReportScreen } from '@/features/reports/screens/PublicLossReportScreen'
+import { PublicLossReportReceivedScreen } from '@/features/reports/screens/PublicLossReportReceivedScreen'
 import { isPlaygroundPath } from '@/features/playground/mode'
 import { isReservedPublicSlug } from '@/shared/lib/public/slug'
 import { supabase, supabaseConfigured } from '@/shared/lib/supabase'
@@ -105,6 +107,16 @@ export default function App() {
                 }
               />
               <Route path="/report/track/:reportNumber" element={<PublicReportTrackScreen />} />
+              <Route
+                path="/report/loss"
+                element={
+                  <>
+                    <AppShell />
+                    <PublicLossReportScreen />
+                  </>
+                }
+              />
+              <Route path="/report/loss/received/:reportNumber" element={<PublicLossReportReceivedScreen />} />
               <Route path="/*" element={<PublicSlugOrApp />} />
             </Routes>
           ) : (
@@ -124,6 +136,16 @@ export default function App() {
                 }
               />
               <Route path="/report/track/:reportNumber" element={<PublicReportTrackScreen />} />
+              <Route
+                path="/report/loss"
+                element={
+                  <>
+                    <LandingScreen />
+                    <PublicLossReportScreen />
+                  </>
+                }
+              />
+              <Route path="/report/loss/received/:reportNumber" element={<PublicLossReportReceivedScreen />} />
               <Route path="/:slug" element={<PublicShelterScreen />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

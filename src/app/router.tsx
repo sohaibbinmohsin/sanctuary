@@ -37,6 +37,8 @@ import { ReportsListScreen } from '@/features/reports/screens/ReportsListScreen'
 import { ReportIntakeScreen } from '@/features/reports/screens/ReportIntakeScreen'
 import { ReportDetailScreen } from '@/features/reports/screens/ReportDetailScreen'
 import { ReportAnimalsScreen } from '@/features/reports/screens/ReportAnimalsScreen'
+import { LossReportsListScreen } from '@/features/reports/screens/LossReportsListScreen'
+import { LossReportDetailScreen } from '@/features/reports/screens/LossReportDetailScreen'
 import { ChecklistScreen } from '@/features/checklist/screens/ChecklistScreen'
 import { SettingsScreen } from '@/features/settings/screens/SettingsScreen'
 import { DataControlsScreen } from '@/features/settings/screens/DataControlsScreen'
@@ -489,6 +491,8 @@ function AppShellContent() {
 
             {/* Reports module */}
             <Route path="/reports" element={<ReportsListScreen />} />
+            <Route path="/reports/loss" element={<LossReportsListScreen />} />
+            <Route path="/reports/loss/:id" element={<LossReportDetailScreen />} />
             <Route path="/reports/new" element={<ReportIntakeScreen />} />
             <Route path="/reports/:id/edit" element={<ReportIntakeScreen />} />
             <Route path="/reports/:id/animals" element={<ReportAnimalsScreen />} />
