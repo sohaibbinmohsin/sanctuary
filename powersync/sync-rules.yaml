@@ -1,5 +1,6 @@
 # Legacy Sync Rules format (kept for reference).
-# Prefer powersync/sync-streams.yaml — deploy that under Dashboard → Sync Streams.
+# Prefer powersync/sync-streams.yaml — production deploy is the GitHub Action
+# .github/workflows/powersync-sync-streams.yml.
 
 bucket_definitions:
   by_user_org:

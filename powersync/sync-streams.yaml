@@ -1,4 +1,6 @@
-# PowerSync Sync Streams (edition 3) — deploy in Dashboard → Sync Streams → Deploy
+# PowerSync Sync Streams (edition 3).
+# Production deploy: GitHub Action .github/workflows/powersync-sync-streams.yml
+# (push to main, or workflow_dispatch). Pull requests run --dry-run only.
 # Filters all tenant data to orgs the signed-in user belongs to.
 
 config:
