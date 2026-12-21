@@ -596,6 +596,10 @@ describe('Onboarding rescue case acceptance & service cities', () => {
         JSON.stringify(['Karachi', 'Lahore']),
       ]),
     )
+    expect(tx.execute).toHaveBeenCalledWith(
+      expect.stringContaining('enabled_modules'),
+      expect.arrayContaining([expect.stringContaining('"donors"')]),
+    )
 
     tx.execute.mockClear()
     await commitOnboarding(mockDb, {
@@ -614,7 +618,7 @@ describe('Onboarding rescue case acceptance & service cities', () => {
     )
     expect(updateCall?.[1]).toEqual(
       expect.arrayContaining([
-        JSON.stringify(['animals', 'checklist', 'ledger']),
+        JSON.stringify(['animals', 'checklist', 'ledger', 'donors']),
         JSON.stringify([]),
       ]),
     )

@@ -75,6 +75,7 @@ export type LedgerCsvRow = {
   currency?: string | null
   notes?: string | null
   shelter_code?: string | null
+  donor_name?: string | null
 }
 
 export function ledgerToCsv(rows: LedgerCsvRow[]): string {
@@ -87,6 +88,7 @@ export function ledgerToCsv(rows: LedgerCsvRow[]): string {
       'currency',
       'notes',
       'shelter_code',
+      'donor_name',
     ],
     rows.map((r) => [
       r.entry_date,
@@ -96,6 +98,7 @@ export function ledgerToCsv(rows: LedgerCsvRow[]): string {
       r.currency ?? 'PKR',
       r.notes,
       r.shelter_code,
+      r.donor_name,
     ]),
   )
 }
@@ -238,6 +241,36 @@ export function animalRelationshipsToCsv(rows: AnimalRelationshipCsvRow[]): stri
       r.related_shelter_code,
       r.relationship_type,
       r.created_at,
+    ]),
+  )
+}
+
+export type DonorCsvRow = {
+  display_name: string
+  membership_type?: string | null
+  monthly_amount_cents?: number | null
+  currency?: string | null
+  archived: number
+  received_months?: string | null
+}
+
+export function donorsToCsv(rows: DonorCsvRow[]): string {
+  return toCsv(
+    [
+      'display_name',
+      'membership_type',
+      'monthly_amount_cents',
+      'currency',
+      'archived',
+      'received_months',
+    ],
+    rows.map((r) => [
+      r.display_name,
+      r.membership_type,
+      r.monthly_amount_cents,
+      r.currency,
+      r.archived,
+      r.received_months,
     ]),
   )
 }

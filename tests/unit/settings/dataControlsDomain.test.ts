@@ -36,6 +36,8 @@ function createMockDb(data: {
   ledgerAttachments?: Array<Record<string, unknown>>
   checks?: Array<Record<string, unknown>>
   relationships?: Array<Record<string, unknown>>
+  donors?: Array<Record<string, unknown>>
+  receivedMonths?: Array<Record<string, unknown>>
 }) {
   return {
     getAll: vi.fn(async (sql: string) => {
@@ -48,6 +50,8 @@ function createMockDb(data: {
       if (sql.includes('FROM ledger_attachments')) return data.ledgerAttachments ?? []
       if (sql.includes('FROM checklist_checks')) return data.checks ?? []
       if (sql.includes('FROM animal_relationships')) return data.relationships ?? []
+      if (sql.includes('FROM donor_received_months')) return data.receivedMonths ?? []
+      if (sql.includes('FROM donors')) return data.donors ?? []
       return []
     }),
   } as unknown as Parameters<typeof runDataControlsExport>[0]
@@ -74,6 +78,7 @@ describe('runDataControlsExport', () => {
         treatments: false,
         ledger: false,
         checklists: false,
+        donors: false,
       },
       includeArchived: false,
       includeMedia: false,
@@ -154,6 +159,7 @@ describe('runDataControlsExport', () => {
         treatments: false,
         ledger: false,
         checklists: false,
+        donors: false,
       },
       dateFrom: '2026-12-01',
       dateTo: '2026-12-16',
@@ -191,6 +197,7 @@ describe('runDataControlsExport', () => {
         treatments: true,
         ledger: true,
         checklists: true,
+        donors: false,
       },
       includeArchived: true,
       includeMedia: true,
@@ -222,6 +229,7 @@ describe('runDataControlsExport', () => {
           treatments: false,
           ledger: false,
           checklists: false,
+          donors: false,
         },
         includeArchived: false,
         includeMedia: false,
@@ -262,6 +270,7 @@ describe('runDataControlsExport', () => {
         treatments: false,
         ledger: false,
         checklists: false,
+        donors: false,
       },
       includeArchived: false,
       includeMedia: false,
@@ -275,5 +284,75 @@ describe('runDataControlsExport', () => {
 
     const reportsCsv = await zip.file('csv/rescue_reports.csv')!.async('string')
     expect(reportsCsv).toContain('TOSC-0001, TOSC-0002')
+  })
+
+  it('includes donors.csv when the donors dataset is selected', async () => {
+    const db = createMockDb({
+      donors: [
+        {
+          id: 'donor-1',
+          display_name: 'Member A',
+          membership_type: 'Type One',
+          monthly_amount_cents: 500000,
+          currency: 'PKR',
+          archived: 0,
+        },
+      ],
+      receivedMonths: [{ donor_id: 'donor-1', month: '2026-12' }],
+    })
+    const result = await runDataControlsExport(db, orgContext, {
+      datasets: {
+        reports: false,
+        animals: false,
+        treatments: false,
+        ledger: false,
+        checklists: false,
+        donors: true,
+      },
+      includeArchived: true,
+      includeMedia: false,
+      format: 'zip',
+    })
+    const zip = await JSZip.loadAsync(await readBlobBuffer(result.blob))
+    const csv = await zip.file('csv/donors.csv')!.async('string')
+    expect(csv).toContain('Member A')
+    expect(csv).toContain('Type One')
+    const json = JSON.parse(await zip.file('json/donors.json')!.async('string'))
+    expect(json[0].display_name).toBe('Member A')
+  })
+
+  it('adds donor_name to ledger export', async () => {
+    const db = createMockDb({
+      ledger: [
+        {
+          id: 'e1',
+          entry_date: '2026-12-01',
+          direction: 'in',
+          category: 'Donation',
+          amount_cents: 500000,
+          currency: 'PKR',
+          notes: null,
+          shelter_code: null,
+          donor_name: 'Member A',
+        },
+      ],
+    })
+    const result = await runDataControlsExport(db, orgContext, {
+      datasets: {
+        reports: false,
+        animals: false,
+        treatments: false,
+        ledger: true,
+        checklists: false,
+        donors: false,
+      },
+      includeArchived: true,
+      includeMedia: false,
+      format: 'zip',
+    })
+    const zip = await JSZip.loadAsync(await readBlobBuffer(result.blob))
+    const csv = await zip.file('csv/ledger.csv')!.async('string')
+    expect(csv.split('\n')[0]).toContain('donor_name')
+    expect(csv).toContain('Member A')
   })
 })

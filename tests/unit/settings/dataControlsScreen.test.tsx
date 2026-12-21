@@ -141,7 +141,18 @@ describe('DataControlsScreen & SettingsScreen Data Controls link', () => {
       treatments: false,
       ledger: false,
       checklists: false,
+      donors: false,
     })
+  })
+
+  it('lists a Donors dataset checkbox in Custom Export', () => {
+    render(
+      <MemoryRouter>
+        <DataControlsScreen />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Custom Export/i }))
+    expect(screen.getByLabelText(/^Donors$/i)).toBeInTheDocument()
   })
 
   it('replaces Download my records in SettingsScreen with Data controls link for admins and hides for staff', () => {

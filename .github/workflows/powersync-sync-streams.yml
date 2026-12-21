@@ -1,0 +1,159 @@
+# Deploys PowerSync Sync Streams to the production Cloud instance.
+# Production deploy is this GitHub Action — not a Dashboard paste and not a laptop CLI.
+# Local development must NEVER use these secrets.
+#
+# Pull requests never deploy. Same-repo PRs dry-run when PS_ADMIN_TOKEN and
+# POWERSYNC_INSTANCE_ID are set. If those secrets are missing, or the PR is
+# from a fork, the dry-run is skipped with a notice and the check succeeds.
+# Production deploy runs only from refs/heads/main (push to main, a successful
+# Deploy Supabase (production) run on main, or workflow_dispatch on main).
+# A dispatch from any other ref is refused. Missing secrets fail the
+# production deploy closed.
+#
+# PowerSync wants Postgres schema first, then Sync Streams. A merge to main
+# that changes supabase/migrations starts Deploy Supabase (production); this
+# workflow then deploys streams after that run succeeds. YAML-only pushes
+# still deploy on push to main, and the deploy step retries with backoff so
+# a race with schema can recover.
+#
+# Required GitHub secrets (Settings → Secrets and variables → Actions):
+#   PS_ADMIN_TOKEN           — PowerSync personal access token
+#   POWERSYNC_INSTANCE_ID    — production PowerSync Cloud instance ID
+
+name: Deploy PowerSync Sync Streams (production)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'powersync/sync-streams.yaml'
+      - '.github/workflows/powersync-sync-streams.yml'
+  pull_request:
+    paths:
+      - 'powersync/sync-streams.yaml'
+      - '.github/workflows/powersync-sync-streams.yml'
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Deploy Supabase (production)']
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: powersync-sync-streams-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'production' }}
+  cancel-in-progress: false
+
+jobs:
+  dry-run:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      PS_ADMIN_TOKEN: ${{ secrets.PS_ADMIN_TOKEN }}
+      INSTANCE_ID: ${{ secrets.POWERSYNC_INSTANCE_ID }}
+
+    steps:
+      - name: Skip dry-run for fork pull requests
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          set -euo pipefail
+          echo "::notice::Skipping Sync Streams dry-run: this pull request is from a fork (${HEAD_REPO}), which does not receive repository secrets."
+
+      - name: Skip dry-run when production secrets are unset
+        id: secrets
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          set -euo pipefail
+          if [ -z "${PS_ADMIN_TOKEN}" ] || [ -z "${INSTANCE_ID}" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping Sync Streams dry-run: PS_ADMIN_TOKEN and POWERSYNC_INSTANCE_ID are not both set. Production deploy on main still fails closed until those secrets exist in repo Settings → Secrets and variables → Actions."
+          else
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: github.event.pull_request.head.repo.full_name == github.repository && steps.secrets.outputs.available == 'true'
+
+      - uses: actions/setup-node@v4
+        if: github.event.pull_request.head.repo.full_name == github.repository && steps.secrets.outputs.available == 'true'
+        with:
+          node-version: '22'
+
+      - name: Validate Sync Streams (dry-run)
+        if: github.event.pull_request.head.repo.full_name == github.repository && steps.secrets.outputs.available == 'true'
+        run: |
+          set -euo pipefail
+          npx --yes powersync@0.10.7 deploy sync-config \
+            --directory=powersync \
+            --sync-config-file-path=powersync/sync-streams.yaml \
+            --instance-id "$INSTANCE_ID" \
+            --dry-run
+
+  deploy:
+    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-latest
+    env:
+      PS_ADMIN_TOKEN: ${{ secrets.PS_ADMIN_TOKEN }}
+      INSTANCE_ID: ${{ secrets.POWERSYNC_INSTANCE_ID }}
+
+    steps:
+      - name: Refuse production deploy from non-main refs
+        if: github.ref != 'refs/heads/main'
+        env:
+          CURRENT_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          echo "::error::Production Sync Streams deploy runs only from refs/heads/main. Refusing ref: ${CURRENT_REF}"
+          exit 1
+
+      - uses: actions/checkout@v4
+        if: github.ref == 'refs/heads/main'
+
+      - name: Check required secrets
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          missing=0
+          if [ -z "${PS_ADMIN_TOKEN}" ]; then
+            echo "::error::Missing GitHub secret: PS_ADMIN_TOKEN"
+            missing=1
+          fi
+          if [ -z "${INSTANCE_ID}" ]; then
+            echo "::error::Missing GitHub secret: POWERSYNC_INSTANCE_ID"
+            missing=1
+          fi
+          if [ "$missing" -ne 0 ]; then
+            echo "Set these secrets in repo Settings → Secrets and variables → Actions:"
+            echo "  PS_ADMIN_TOKEN"
+            echo "  POWERSYNC_INSTANCE_ID"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          node-version: '22'
+
+      - name: Deploy Sync Streams
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          attempt=1
+          max_attempts=4
+          delay=5
+          while true; do
+            if npx --yes powersync@0.10.7 deploy sync-config \
+              --directory=powersync \
+              --sync-config-file-path=powersync/sync-streams.yaml \
+              --instance-id "$INSTANCE_ID"; then
+              exit 0
+            fi
+            if [ "$attempt" -ge "$max_attempts" ]; then
+              echo "::error::Sync Streams deploy failed after ${max_attempts} attempts"
+              exit 1
+            fi
+            echo "Deploy attempt ${attempt} failed; retrying in ${delay}s"
+            sleep "$delay"
+            attempt=$((attempt + 1))
+            delay=$((delay * 2))
+          done

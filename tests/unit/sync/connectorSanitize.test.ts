@@ -94,4 +94,34 @@ describe('sanitizeForPostgres', () => {
       is_public_trackable: true,
     })
   })
+
+  it('converts membership_types.archived and donors.archived to booleans', () => {
+    expect(
+      sanitizeForPostgres('membership_types', {
+        id: 'type-1',
+        org_id: 'org-1',
+        label: 'Type One',
+        archived: 0,
+      }),
+    ).toEqual({
+      id: 'type-1',
+      org_id: 'org-1',
+      label: 'Type One',
+      archived: false,
+    })
+
+    expect(
+      sanitizeForPostgres('donors', {
+        id: 'donor-1',
+        org_id: 'org-1',
+        display_name: 'Member A',
+        archived: 1,
+      }),
+    ).toEqual({
+      id: 'donor-1',
+      org_id: 'org-1',
+      display_name: 'Member A',
+      archived: true,
+    })
+  })
 })

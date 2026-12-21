@@ -5,6 +5,7 @@ export const RESERVED_PUBLIC_SLUGS = new Set([
   'onboarding',
   'animals',
   'ledger',
+  'donors',
   'dashboard',
   'settings',
   'checklist',
