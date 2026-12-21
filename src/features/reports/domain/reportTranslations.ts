@@ -168,6 +168,12 @@ export interface ReportTranslations {
   supportAndFollow: string
   caseNotFoundTitle: string
   caseNotFoundDesc: string
+  caseRejectedTitle: string
+  caseRejectedBody: string
+  caseRejectedReasonLabel: string
+  caseResumeBtn: string
+  caseResumeBusy: string
+  caseResumeError: string
 
   // Tracking Field Labels & Fallbacks
   speciesLabel: string
@@ -300,6 +306,12 @@ export const TRANSLATIONS_EN: ReportTranslations = {
   supportAndFollow: 'Support and follow their work',
   caseNotFoundTitle: 'Case not found',
   caseNotFoundDesc: 'We could not find a rescue report matching this reference number. It may still be syncing or the tracking link could be incorrect.',
+  caseRejectedTitle: 'This case was rejected',
+  caseRejectedBody: 'The responding team declined this report. The reason is below. If you disagree, you can resume the case.',
+  caseRejectedReasonLabel: 'Reason',
+  caseResumeBtn: 'Resume case',
+  caseResumeBusy: 'Resuming…',
+  caseResumeError: 'Could not resume this case. Try again.',
 
   speciesLabel: 'Species',
   animalCountLabel: 'Animal count',
@@ -430,6 +442,12 @@ export const TRANSLATIONS_UR: ReportTranslations = {
   supportAndFollow: 'ان کے کام کی حمایت اور پیروی کریں',
   caseNotFoundTitle: 'کیس نہیں ملا',
   caseNotFoundDesc: 'اس ریفرنس نمبر کا کوئی ریکارڈ نہیں ملا۔ یہ ابھی اپلوڈ ہو رہا ہو سکتا ہے یا لنک درست نہیں ہے۔',
+  caseRejectedTitle: 'یہ کیس مسترد کر دیا گیا',
+  caseRejectedBody: 'متعلقہ ٹیم نے یہ رپورٹ مسترد کی۔ وجہ نیچے درج ہے۔ اگر آپ متفق نہیں تو کیس دوبارہ شروع کر سکتے ہیں۔',
+  caseRejectedReasonLabel: 'وجہ',
+  caseResumeBtn: 'کیس دوبارہ شروع کریں',
+  caseResumeBusy: 'دوبارہ شروع ہو رہا ہے…',
+  caseResumeError: 'کیس دوبارہ شروع نہیں ہو سکا۔ دوبارہ کوشش کریں۔',
 
   speciesLabel: 'جانور کی قسم',
   animalCountLabel: 'تعداد',

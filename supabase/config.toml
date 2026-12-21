@@ -414,6 +414,10 @@ verify_jwt = true
 [functions.checklist-reminders]
 verify_jwt = false
 
+# report-alerts authenticates with the service role key (cron / database trigger).
+[functions.report-alerts]
+verify_jwt = false
+
 # classify-report-image is a public unauthenticated endpoint for public reports (rate-limited by IP).
 [functions.classify-report-image]
 verify_jwt = false

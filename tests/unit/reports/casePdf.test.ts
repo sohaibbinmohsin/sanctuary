@@ -72,6 +72,7 @@ const sampleReport: RescueReport = {
   animal_id: 'a1',
   legal_notes: 'Long legal note',
   dismissal_reason: null,
+  reporter_resumed_at: null,
   stage_logged_at: '2026-12-16T08:00:00Z',
   stage_accepted_at: '2026-12-16T08:10:00Z',
   stage_dispatched_at: '2026-12-16T08:20:00Z',

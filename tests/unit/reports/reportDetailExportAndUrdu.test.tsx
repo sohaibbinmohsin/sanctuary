@@ -47,6 +47,7 @@ const sampleReport: RescueReport = {
   animal_id: null,
   legal_notes: 'قانونی کارروائی',
   dismissal_reason: null,
+  reporter_resumed_at: null,
   stage_logged_at: '2026-12-16T08:00:00Z',
   stage_accepted_at: null,
   stage_dispatched_at: null,

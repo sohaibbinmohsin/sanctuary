@@ -1,4 +1,5 @@
-import { useState, useEffect, type FormEvent } from 'react'
+import { useState, useEffect, useRef, type FormEvent } from 'react'
+import { createSubmitLock } from '@/shared/lib/submitLock'
 import { ResponsiveSheetModal } from '@/shared/ui/ResponsiveSheetModal'
 import { TextareaField } from '@/shared/ui/Field'
 import { Button } from '@/shared/ui/Button'
@@ -20,19 +21,23 @@ export function DismissReportModal({
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const submitLockRef = useRef(createSubmitLock())
 
   useEffect(() => {
     if (isOpen) {
       setReason('')
       setError(null)
       setSubmitting(false)
+      submitLockRef.current.release()
     }
   }, [isOpen])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (!submitLockRef.current.tryAcquire()) return
     const trimmed = reason.trim()
     if (!trimmed) {
+      submitLockRef.current.release()
       setError(
         isCruelty
           ? 'Reason is mandatory to dismiss or close a cruelty complaint.'
@@ -49,6 +54,7 @@ export function DismissReportModal({
     } catch (err) {
       console.error('Failed to dismiss report', err)
       setError('Failed to dismiss case. Please try again.')
+      submitLockRef.current.release()
     } finally {
       setSubmitting(false)
     }

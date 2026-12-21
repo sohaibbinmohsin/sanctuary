@@ -70,3 +70,90 @@ jobs:
 
       - name: Deploy edge functions
         run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_ID" --yes
+
+      - name: Schedule report alerts and checklist reminder cron
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+          ENCODED_PASSWORD=$(python3 -c "import urllib.parse, os; print(urllib.parse.quote(os.environ['SUPABASE_DB_PASSWORD'], safe=''))")
+          REGION=$(curl -fsS \
+            -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_ID}" \
+            | python3 -c "import sys, json; print(json.load(sys.stdin)['region'])")
+          DB_URL="postgresql://postgres.${SUPABASE_PROJECT_ID}:${ENCODED_PASSWORD}@aws-0-${REGION}.pooler.supabase.com:5432/postgres"
+          KEYS_JSON=$(curl -fsS \
+            -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_ID}/api-keys?reveal=true")
+          SERVICE_ROLE=$(python3 -c "
+import json, sys
+keys = json.load(sys.stdin)
+def is_service_role(k):
+    name = str(k.get('name') or '').lower()
+    kid = str(k.get('id') or '').lower()
+    template = k.get('secret_jwt_template') or {}
+    role = str(template.get('role') or '').lower() if isinstance(template, dict) else ''
+    return (
+        name in ('service_role', 'service_role key')
+        or kid == 'service_role'
+        or role == 'service_role'
+        or (k.get('type') == 'secret' and 'service' in name)
+    )
+print(next((k.get('api_key') or '' for k in keys if is_service_role(k) and k.get('api_key')), ''))
+" <<<"$KEYS_JSON")
+          if [ -z "$SERVICE_ROLE" ]; then
+            echo "::error::Could not read the production service role key from the Supabase API."
+            exit 1
+          fi
+          FUNCTIONS_BASE="https://${SUPABASE_PROJECT_ID}.supabase.co/functions/v1"
+          export FUNCTIONS_BASE SERVICE_ROLE
+          python3 - "$DB_URL" <<'PY'
+          import os, subprocess, sys
+          db_url = sys.argv[1]
+          base = os.environ["FUNCTIONS_BASE"]
+          service_role = os.environ["SERVICE_ROLE"]
+          sql = """
+          insert into public.report_alert_runtime (id, functions_base_url, service_role_key, updated_at)
+          values (1, :'functions_base', :'service_role', now())
+          on conflict (id) do update
+            set functions_base_url = excluded.functions_base_url,
+                service_role_key = excluded.service_role_key,
+                updated_at = now();
+
+          do $cron$
+          declare
+            jid integer;
+          begin
+            for jid in select jobid from cron.job where jobname = 'sanctuary-report-alerts'
+            loop
+              perform cron.unschedule(jid);
+            end loop;
+          end
+          $cron$;
+
+          select cron.schedule(
+            'sanctuary-report-alerts',
+            '*/5 * * * *',
+            $cmd$
+            select net.http_post(
+              url := (select rtrim(functions_base_url, '/') || '/report-alerts' from public.report_alert_runtime where id = 1),
+              headers := jsonb_build_object(
+                'Content-Type', 'application/json',
+                'Authorization', 'Bearer ' || (select service_role_key from public.report_alert_runtime where id = 1)
+              ),
+              body := '{"mode":"dispatch"}'::jsonb
+            );
+            $cmd$
+          );
+          """
+          subprocess.run(
+            [
+              "psql", db_url, "-v", "ON_ERROR_STOP=1",
+              "-v", f"functions_base={base}",
+              "-v", f"service_role={service_role}",
+              "-c", sql,
+            ],
+            check=True,
+          )
+          PY
+          echo "Scheduled report-alerts cron. Existing checklist-reminders jobs are left unchanged."
