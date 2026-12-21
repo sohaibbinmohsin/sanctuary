@@ -16,6 +16,7 @@ export type AddLedgerEntryInput = {
   entryDate?: string
   notes?: string
   animalId?: string
+  donorId?: string
   /** Donations only — hide donor identity on the public page. */
   isAnonymous?: boolean
   /** Hide this entry from the public shelter page. Defaults to 0. */
@@ -30,6 +31,7 @@ export type UpdateLedgerEntryInput = {
   entryDate: string
   notes?: string
   animalId?: string | null
+  donorId?: string | null
   isAnonymous?: boolean
   hideFromPublic?: boolean
 }
@@ -264,6 +266,23 @@ export async function archiveLedgerCategory(
   ])
 }
 
+async function resolveDonorId(
+  db: SanctuaryDb,
+  orgId: string,
+  direction: LedgerDirection,
+  donorId: string | null | undefined,
+): Promise<string | null> {
+  if (direction !== 'in' || !donorId) return null
+  const donor = await db.getOptional<{ id: string; org_id: string }>(
+    `SELECT id, org_id FROM donors WHERE id = ?`,
+    [donorId],
+  )
+  if (!donor || donor.org_id !== orgId) {
+    throw new Error('Donor not found.')
+  }
+  return donor.id
+}
+
 export async function addLedgerEntry(
   db: SanctuaryDb,
   input: AddLedgerEntryInput,
@@ -278,11 +297,17 @@ export async function addLedgerEntry(
   const isAnonymous =
     input.direction === 'in' && input.isAnonymous ? 1 : 0
   const hideFromPublic = input.hideFromPublic ? 1 : 0
+  const donor_id = await resolveDonorId(
+    db,
+    input.orgId,
+    input.direction,
+    input.donorId,
+  )
 
   await db.execute(
     `INSERT INTO ledger_entries (
-      id, org_id, category_id, direction, amount_cents, currency, entry_date, notes, animal_id, is_anonymous, hide_from_public, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id, org_id, category_id, direction, amount_cents, currency, entry_date, notes, animal_id, donor_id, is_anonymous, hide_from_public, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.orgId,
@@ -293,6 +318,7 @@ export async function addLedgerEntry(
       entry_date,
       input.notes?.trim() || null,
       input.animalId ?? null,
+      donor_id,
       isAnonymous,
       hideFromPublic,
       created_at,
@@ -309,6 +335,7 @@ export async function addLedgerEntry(
     entry_date,
     notes: input.notes?.trim() || null,
     animal_id: input.animalId ?? null,
+    donor_id,
     is_anonymous: isAnonymous,
     hide_from_public: hideFromPublic,
     created_at,
@@ -339,9 +366,16 @@ export async function updateLedgerEntry(
   const isAnonymous =
     input.direction === 'in' && input.isAnonymous ? 1 : 0
   const currency: CurrencyCode = input.currency === 'USD' ? 'USD' : 'PKR'
+  const current = await getLedgerEntry(db, id)
+  const donor_id = await resolveDonorId(
+    db,
+    current?.org_id ?? '',
+    input.direction,
+    input.donorId,
+  )
   const hideFromPublic =
     input.hideFromPublic === undefined
-      ? ((await getLedgerEntry(db, id))?.hide_from_public ?? 0)
+      ? (current?.hide_from_public ?? 0)
       : input.hideFromPublic
         ? 1
         : 0
@@ -354,6 +388,7 @@ export async function updateLedgerEntry(
       entry_date = ?,
       notes = ?,
       animal_id = ?,
+      donor_id = ?,
       is_anonymous = ?,
       hide_from_public = ?
      WHERE id = ?`,
@@ -365,6 +400,7 @@ export async function updateLedgerEntry(
       input.entryDate,
       input.notes?.trim() || null,
       input.animalId ?? null,
+      donor_id,
       isAnonymous,
       hideFromPublic,
       id,
@@ -383,6 +419,21 @@ export async function listLedgerEntries(
      WHERE e.org_id = ?
      ORDER BY e.entry_date DESC, e.created_at DESC`,
     [orgId],
+  )
+}
+
+export async function listGiftsForDonor(
+  db: SanctuaryDb,
+  orgId: string,
+  donorId: string,
+): Promise<(LedgerEntryRecord & { category_label?: string | null })[]> {
+  return db.getAll(
+    `SELECT e.*, c.label as category_label
+     FROM ledger_entries e
+     LEFT JOIN ledger_categories c ON c.id = e.category_id
+     WHERE e.org_id = ? AND e.donor_id = ? AND e.direction = 'in'
+     ORDER BY e.entry_date DESC, e.created_at DESC`,
+    [orgId, donorId],
   )
 }
 
