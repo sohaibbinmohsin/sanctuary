@@ -29,6 +29,7 @@ import {
   extractCaseNumber,
   resolveRescuingPartner,
   getTrackingNotice,
+  type RescuingPartner,
 } from '@/features/reports/domain/partners'
 import { SanctuaryFooter } from '@/shared/ui/SanctuaryFooter'
 import { ReportLocationMap } from '@/features/reports/components/ReportLocationMap'
@@ -118,6 +119,45 @@ function getStageTimestamp(
     val = report.updated_at
   }
   return formatStageTimestamp(val)
+}
+
+function PartnerLogo({ partner }: { partner: RescuingPartner }) {
+  const fallbackSrc = partner.fallbackLogoUrl
+  const [src, setSrc] = useState(partner.logoUrl)
+  const [showInitials, setShowInitials] = useState(!partner.logoUrl)
+
+  useEffect(() => {
+    setSrc(partner.logoUrl)
+    setShowInitials(!partner.logoUrl)
+  }, [partner.logoUrl, partner.fallbackLogoUrl])
+
+  if (showInitials || !src) {
+    return (
+      <div
+        className="public-track__rescuer-logo public-track__rescuer-logo--fallback"
+        aria-hidden
+      >
+        {partner.initials || partner.name.slice(0, 2).toUpperCase()}
+      </div>
+    )
+  }
+
+  return (
+    <img
+      src={src}
+      alt={`${partner.name} logo`}
+      className="public-track__rescuer-logo"
+      width={52}
+      height={52}
+      onError={() => {
+        if (fallbackSrc && src !== fallbackSrc) {
+          setSrc(fallbackSrc)
+          return
+        }
+        setShowInitials(true)
+      }}
+    />
+  )
 }
 
 export function PublicReportTrackScreen() {
@@ -224,8 +264,16 @@ export function PublicReportTrackScreen() {
         }
       }
 
-      // 2. Query remote public tracker RPC when not found in local DB
-      if (!fetchedReport && typeof supabase?.rpc === 'function') {
+      // Local PowerSync rows have org_id and no org_name. Keep the public RPC
+      // so the accepting partner can still resolve after Logged.
+      const localReportMissingOrgName =
+        Boolean(fetchedReport) &&
+        Boolean(String(fetchedReport?.org_id || '').trim()) &&
+        !String(fetchedReport?.org_name || '').trim()
+
+      // 2. Query remote public tracker RPC when not found in local DB, or when
+      // the local row cannot name the accepting organization.
+      if ((!fetchedReport || localReportMissingOrgName) && typeof supabase?.rpc === 'function') {
         try {
           const { data, error } = await supabase.rpc('get_public_report_by_number', {
             p_report_number: reportNumber,
@@ -235,7 +283,7 @@ export function PublicReportTrackScreen() {
             if (Array.isArray(fetchedReport.photos) && fetchedReport.photos.length > 0) {
               fetchedPhotos = fetchedReport.photos
             }
-          } else if (!error && data == null) {
+          } else if (!error && data == null && !localReportMissingOrgName) {
             rpcConfirmedNotFound = true
             try {
               const raw = localStorage.getItem('sanctuary_public_reports_v1')
@@ -819,22 +867,7 @@ export function PublicReportTrackScreen() {
                   <div className="public-track__rescuer-card">
                     <div className="public-track__rescuer-content">
                       <div className="public-track__rescuer-header">
-                        {partner.logoUrl ? (
-                          <img
-                            src={partner.logoUrl}
-                            alt={`${partner.name} logo`}
-                            className="public-track__rescuer-logo"
-                            width={52}
-                            height={52}
-                          />
-                        ) : (
-                          <div
-                            className="public-track__rescuer-logo public-track__rescuer-logo--fallback"
-                            aria-hidden
-                          >
-                            {partner.initials || partner.name.slice(0, 2).toUpperCase()}
-                          </div>
-                        )}
+                        <PartnerLogo partner={partner} />
                         <div className="public-track__rescuer-meta">
                           <h4 className="public-track__rescuer-name">{partner.name}</h4>
                           {partner.region ? (
