@@ -398,6 +398,26 @@ describe('ReportsListScreen', () => {
     expect(screen.getByText('PARC-R403')).toBeInTheDocument()
   })
 
+  it('keeps the chevron inside one In progress pill', async () => {
+    mockInProgressStageReports()
+
+    render(
+      <MemoryRouter>
+        <ReportsListScreen />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('PARC-R401')).toBeInTheDocument()
+    const label = screen.getByRole('button', { name: /^In progress/i })
+    const toggle = screen.getByRole('button', { name: 'Open stage filter' })
+    const pill = label.closest('.reports-stage-filter__control')
+
+    expect(pill).toHaveClass('chip')
+    expect(toggle.closest('.reports-stage-filter__control')).toBe(pill)
+    expect(label).not.toHaveClass('chip')
+    expect(toggle).not.toHaveClass('chip')
+  })
+
   it('opens the In progress stage dropdown as a card on desktop', async () => {
     mockInProgressStageReports()
 

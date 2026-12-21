@@ -105,10 +105,12 @@ export function InProgressStageFilter({
 
   return (
     <div className="reports-stage-filter" ref={triggerRef}>
-      <div className={`reports-stage-filter__control${selected ? ' reports-stage-filter__control--active' : ''}`}>
+      <div
+        className={`chip chip--menu reports-stage-filter__control${selected ? ' chip--active reports-stage-filter__control--active' : ''}`}
+      >
         <button
           type="button"
-          className={`chip chip--menu reports-stage-filter__label${selected ? ' chip--active' : ''}`}
+          className="reports-stage-filter__label"
           aria-pressed={selected}
           onClick={() => {
             if (!selected) onSelect()
@@ -120,7 +122,7 @@ export function InProgressStageFilter({
         </button>
         <button
           type="button"
-          className={`chip reports-stage-filter__toggle${selected ? ' chip--active' : ''}`}
+          className="reports-stage-filter__toggle"
           aria-label="Open stage filter"
           aria-expanded={open}
           aria-haspopup={isMobile ? 'dialog' : 'true'}
