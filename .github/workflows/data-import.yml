@@ -10,11 +10,14 @@
 #   supabase-production.yml. Direct db.* hosts are IPv6-only and GitHub
 #   Actions cannot connect.
 # - Never the dev project (nsplqqaihekmmfznbkzb).
-# - source_url is a private https Google Sheet or Drive link. The CSV is
-#   downloaded to the runner temp directory and deleted. It is not committed
+# - source_url is a private https Google Sheet or Drive link. The source file
+#   is downloaded to the runner temp directory and deleted. It is not committed
 #   and not uploaded as an artifact.
-# - A Sheet link with no gid is downloaded as /export?format=csv. An explicit
-#   gid is preserved. gid=0 is not assumed, because that tab may not exist.
+# - scripts/import-aws-census.mjs downloads CSV. A Sheet link with no gid is
+#   downloaded as /export?format=csv. An explicit gid is preserved. gid=0 is
+#   not assumed, because that tab may not exist. The AWS path refuses a workbook.
+# - scripts/import-coco-cares.mjs downloads the full .xlsx workbook. A Sheets
+#   link uses export?format=xlsx and ignores gid, because one tab is not enough.
 # - Apply requires organization_id. The job fails before any database write
 #   when that input is missing or not a UUID. Dry-run does not need it.
 # - Logs are counts and the mode only. The job does not print the database
@@ -40,7 +43,7 @@ on:
         type: string
         default: scripts/import-aws-census.mjs
       source_url:
-        description: Private https Google Sheet or Drive link. The CSV is not committed or uploaded. Sheet links use gid when present, otherwise the first tab.
+        description: Private https Google Sheet or Drive link. The file is not committed or uploaded. CSV imports use gid when present. The Coco Cares script downloads the whole workbook.
         required: true
         type: string
       mode:
@@ -192,7 +195,12 @@ jobs:
                   fail("source_url was refused")
               return values[0]
 
-          def sheet_download(sheet_id, gid):
+          def sheet_download(sheet_id, gid, workbook):
+              if workbook:
+                  return (
+                      "https://docs.google.com/spreadsheets/d/"
+                      f"{sheet_id}/export?format=xlsx"
+                  )
               url = (
                   "https://docs.google.com/spreadsheets/d/"
                   f"{sheet_id}/export?format=csv"
@@ -204,7 +212,7 @@ jobs:
           def drive_download(file_id):
               return f"https://drive.google.com/uc?export=download&id={file_id}"
 
-          def to_download_url(raw):
+          def to_download_url(raw, workbook):
               if len(raw) > 2000 or "\n" in raw or "\r" in raw:
                   fail("source_url must be an https Google Sheet or Drive link")
               parts = urllib.parse.urlparse(raw.strip())
@@ -226,7 +234,7 @@ jobs:
                   )
                   if not match:
                       fail("source_url must be a Google Sheet link")
-                  return sheet_download(match.group(1), gid) + extra
+                  return sheet_download(match.group(1), gid, workbook) + extra
               file_match = re.fullmatch(
                   r"/file/d/([A-Za-z0-9_-]{10,128})(?:/.*)?",
                   parts.path,
@@ -272,7 +280,7 @@ jobs:
           def read_limited(resp):
               ctype = (resp.headers.get("Content-Type") or "").lower()
               if "text/html" in ctype or "application/xhtml" in ctype:
-                  fail("source link did not return a CSV")
+                  fail("source link did not return a CSV" if not workbook else "source link did not return a workbook")
               chunks = []
               total = 0
               while True:
@@ -333,8 +341,9 @@ jobs:
               return b"," in first
 
           script = resolve_script(os.environ.get("IMPORT_SCRIPT", ""))
+          workbook = script == "scripts/import-coco-cares.mjs"
           raw_url = os.environ.get("SOURCE_URL", "").strip()
-          download_url = to_download_url(raw_url)
+          download_url = to_download_url(raw_url, workbook)
           add_mask(raw_url)
           add_mask(download_url)
           try:
@@ -343,7 +352,13 @@ jobs:
               raise
           except Exception:
               fail("source link could not be read")
-          if not looks_like_csv(data):
+          def looks_like_xlsx(payload):
+              return bool(payload) and payload.startswith(b"PK")
+
+          if workbook:
+              if not looks_like_xlsx(data):
+                  fail("source link did not return a workbook")
+          elif not looks_like_csv(data):
               fail("source link did not return a CSV")
 
           runner_temp_raw = os.environ["RUNNER_TEMP"]
@@ -351,7 +366,9 @@ jobs:
               fail("source file path refused")
           runner_temp = pathlib.Path(runner_temp_raw).resolve()
           fd, name = tempfile.mkstemp(
-              prefix="sanctuary-import-", suffix=".csv", dir=runner_temp_raw
+              prefix="sanctuary-import-",
+              suffix=".xlsx" if workbook else ".csv",
+              dir=runner_temp_raw,
           )
           os.chmod(name, 0o600)
           try:
@@ -374,6 +391,8 @@ jobs:
           with open(output, "a", encoding="utf-8") as handle:
               handle.write(f"script={script}\n")
               handle.write(f"source_csv={name}\n")
+              handle.write(f"source_file={name}\n")
+              handle.write(f"source_kind={'xlsx' if workbook else 'csv'}\n")
           print(f"Script: {script}")
           print(f"Source bytes: {len(data)}")
           PY
@@ -383,6 +402,7 @@ jobs:
           IMPORT_MODE: ${{ inputs.mode }}
           IMPORT_SCRIPT: ${{ steps.source.outputs.script }}
           SOURCE_CSV: ${{ steps.source.outputs.source_csv }}
+          SOURCE_KIND: ${{ steps.source.outputs.source_kind }}
           ORGANIZATION_ID: ${{ inputs.organization_id }}
         run: |
           set -euo pipefail
@@ -396,14 +416,32 @@ jobs:
           esac
           case "$SOURCE_CSV" in
             "$RUNNER_TEMP"/sanctuary-import-*.csv) ;;
+            "$RUNNER_TEMP"/sanctuary-import-*.xlsx) ;;
             *)
               echo "::error::Source file path refused"
               exit 1
               ;;
           esac
           if [ ! -f "$SOURCE_CSV" ] || [ -L "$SOURCE_CSV" ]; then
-            echo "::error::Source CSV is missing"
+            echo "::error::Source file is missing"
             exit 1
+          fi
+          if [ "$IMPORT_SCRIPT" = "scripts/import-coco-cares.mjs" ]; then
+            case "$SOURCE_CSV" in
+              "$RUNNER_TEMP"/sanctuary-import-*.xlsx) ;;
+              *)
+                echo "::error::Coco Cares import requires a workbook"
+                exit 1
+                ;;
+            esac
+          else
+            case "$SOURCE_CSV" in
+              "$RUNNER_TEMP"/sanctuary-import-*.csv) ;;
+              *)
+                echo "::error::CSV import refused a workbook"
+                exit 1
+                ;;
+            esac
           fi
           case "$IMPORT_SCRIPT" in
             scripts/import-*.mjs) ;;
@@ -483,13 +521,17 @@ jobs:
             echo "- Organization id: \`${ORG_ID_STATUS}\`"
             echo "- Region: \`${REGION}\`"
           } >> "$GITHUB_STEP_SUMMARY"
-          ARGS=(--experimental-strip-types "$IMPORT_SCRIPT" --csv "$SOURCE_CSV")
+          if [ "$IMPORT_SCRIPT" = "scripts/import-coco-cares.mjs" ]; then
+            ARGS=(--experimental-strip-types "$IMPORT_SCRIPT" --xlsx "$SOURCE_CSV")
+          else
+            ARGS=(--experimental-strip-types "$IMPORT_SCRIPT" --csv "$SOURCE_CSV")
+          fi
           if [ "$IMPORT_MODE" = "apply" ]; then
             ARGS+=(--apply --organization-id "$ORGANIZATION_ID")
           fi
           node "${ARGS[@]}"
 
-      - name: Delete source CSV
+      - name: Delete source file
         if: always()
         env:
           SOURCE_CSV: ${{ steps.source.outputs.source_csv }}
@@ -500,6 +542,7 @@ jobs:
           fi
           case "$SOURCE_CSV" in
             "$RUNNER_TEMP"/sanctuary-import-*.csv) ;;
+            "$RUNNER_TEMP"/sanctuary-import-*.xlsx) ;;
             *)
               echo "::error::Refusing to delete an unexpected source path"
               exit 1
