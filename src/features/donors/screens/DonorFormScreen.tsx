@@ -37,6 +37,7 @@ export function DonorFormScreen() {
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(isEdit)
   const [missing, setMissing] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const archivedTypeRef = useRef<MembershipTypeRecord | null>(null)
   const dbRef = useRef(db)
   const memberRef = useRef(member)
@@ -60,40 +61,48 @@ export function DonorFormScreen() {
     if (!currentDb || !currentMember || !id) {
       setLoading(false)
       setMissing(false)
+      setLoadError(null)
       archivedTypeRef.current = null
       return
     }
     let cancelled = false
     setLoading(true)
     setMissing(false)
+    setLoadError(null)
     archivedTypeRef.current = null
-    void getDonor(currentDb, id).then((donor) => {
-      if (cancelled) return
-      if (!donor || donor.org_id !== currentMember.orgId) {
-        setMissing(true)
-        setLoading(false)
-        return
-      }
-      setName(donor.display_name ?? '')
-      setTypeId(donor.membership_type_id ?? '')
-      setAmount(
-        donor.monthly_amount_cents
-          ? String(donor.monthly_amount_cents / 100)
-          : '',
-      )
-      if (donor.membership_type_id) {
-        const archived: MembershipTypeRecord = {
-          id: donor.membership_type_id,
-          org_id: currentMember.orgId,
-          label: donor.membership_type_label ?? 'Archived type',
-          archived: 1,
-          created_at: donor.created_at,
+    void getDonor(currentDb, id)
+      .then((donor) => {
+        if (cancelled) return
+        if (!donor || donor.org_id !== currentMember.orgId) {
+          setMissing(true)
+          setLoading(false)
+          return
         }
-        archivedTypeRef.current = archived
-        setTypes((prev) => mergeArchivedType(prev, archived))
-      }
-      setLoading(false)
-    })
+        setName(donor.display_name ?? '')
+        setTypeId(donor.membership_type_id ?? '')
+        setAmount(
+          donor.monthly_amount_cents
+            ? String(donor.monthly_amount_cents / 100)
+            : '',
+        )
+        if (donor.membership_type_id) {
+          const archived: MembershipTypeRecord = {
+            id: donor.membership_type_id,
+            org_id: currentMember.orgId,
+            label: donor.membership_type_label ?? 'Archived type',
+            archived: 1,
+            created_at: donor.created_at,
+          }
+          archivedTypeRef.current = archived
+          setTypes((prev) => mergeArchivedType(prev, archived))
+        }
+        setLoading(false)
+      })
+      .catch(() => {
+        if (cancelled) return
+        setLoadError('Could not load donor.')
+        setLoading(false)
+      })
     return () => {
       cancelled = true
     }
@@ -154,6 +163,19 @@ export function DonorFormScreen() {
           backTo="/donors"
           backLabel="Donors"
         />
+      </section>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <section className="screen">
+        <PageHeader
+          title="Edit donor"
+          backTo="/donors"
+          backLabel="Donors"
+        />
+        <p className="form-error">{loadError}</p>
       </section>
     )
   }

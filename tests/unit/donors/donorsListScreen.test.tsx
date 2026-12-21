@@ -1,7 +1,8 @@
 import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { DonorsListScreen } from '@/features/donors/screens/DonorsListScreen'
+import { listDonors } from '@/features/donors/domain/donors'
 
 vi.mock('@/shared/hooks/useDb', () => ({ useDb: () => ({}) }))
 vi.mock('@/shared/hooks/useCurrentMember', () => ({
@@ -27,6 +28,20 @@ vi.mock('@/features/donors/domain/donors', () => ({
 }))
 
 describe('DonorsListScreen', () => {
+  beforeEach(() => {
+    vi.mocked(listDonors).mockReset()
+    vi.mocked(listDonors).mockResolvedValue([
+      {
+        id: 'donor-1',
+        display_name: 'Member A',
+        membership_type_label: 'Type One',
+        monthly_amount_cents: 500000,
+        currency: 'PKR',
+        archived: 0,
+      },
+    ] as Awaited<ReturnType<typeof listDonors>>)
+  })
+
   it('shows name, membership type, and monthly amount', async () => {
     render(
       <MemoryRouter>
@@ -56,5 +71,16 @@ describe('DonorsListScreen', () => {
     })
     expect(screen.getByText('No donors match that name.')).toBeInTheDocument()
     expect(screen.queryByText('Member A')).not.toBeInTheDocument()
+  })
+
+  it('shows an error when listDonors rejects', async () => {
+    vi.mocked(listDonors).mockRejectedValue(new Error('list failed'))
+    render(
+      <MemoryRouter>
+        <DonorsListScreen />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('Could not load donors.')).toBeInTheDocument()
+    expect(screen.queryByText('No donors yet')).not.toBeInTheDocument()
   })
 })

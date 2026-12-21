@@ -2,7 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { DonorDetailScreen } from '@/features/donors/screens/DonorDetailScreen'
-import { getDonor } from '@/features/donors/domain/donors'
+import { archiveDonor, getDonor } from '@/features/donors/domain/donors'
 
 vi.mock('@/shared/hooks/useDb', () => ({ useDb: () => ({}) }))
 vi.mock('@/shared/hooks/useCurrentMember', () => ({
@@ -63,6 +63,8 @@ describe('DonorDetailScreen', () => {
       }
       return null
     })
+    vi.mocked(archiveDonor).mockReset()
+    vi.mocked(archiveDonor).mockResolvedValue(undefined)
   })
 
   it('shows membership fields, received months, and empty gifts copy', async () => {
@@ -119,5 +121,39 @@ describe('DonorDetailScreen', () => {
     expect(
       screen.queryByRole('heading', { name: 'Donor not found' }),
     ).not.toBeInTheDocument()
+  })
+
+  it('shows an error when getDonor rejects', async () => {
+    vi.mocked(getDonor).mockRejectedValue(new Error('load failed'))
+    render(
+      <MemoryRouter initialEntries={['/donors/donor-1']}>
+        <Routes>
+          <Route path="/donors/:id" element={<DonorDetailScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('Could not load donor.')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Donors' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows an error and stays on the page when archiveDonor rejects', async () => {
+    vi.mocked(archiveDonor).mockRejectedValue(new Error('archive failed'))
+    render(
+      <MemoryRouter initialEntries={['/donors/donor-1']}>
+        <Routes>
+          <Route path="/donors/:id" element={<DonorDetailScreen />} />
+          <Route path="/donors" element={<p>Donors list</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'Member A' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }))
+    expect(await screen.findByText('archive failed')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Member A' })).toBeInTheDocument()
+    expect(screen.queryByText('Donors list')).not.toBeInTheDocument()
   })
 })

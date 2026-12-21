@@ -364,7 +364,7 @@ npm run db:setup
    https://<your-project-ref>.supabase.co/auth/v1/.well-known/jwks.json
    ```
 2. For a personal **DEV** PowerSync instance, deploy that YAML with the PowerSync CLI against the DEV instance ID. Do not point a laptop command at production.
-3. **Production** Sync Streams deploy only through GitHub Actions: `.github/workflows/powersync-sync-streams.yml`. After merge to `main`, a change to `powersync/sync-streams.yaml` or that workflow file deploys to the production PowerSync Cloud instance. Same-repository pull requests that touch those paths run `powersync deploy sync-config --dry-run` and do not deploy. Fork pull requests skip the dry-run with a notice because they do not receive repository secrets. The workflow also supports `workflow_dispatch` from `main` only; a dispatch from any other ref is refused.
+3. **Production** Sync Streams deploy only through GitHub Actions: `.github/workflows/powersync-sync-streams.yml`. After merge to `main`, a change to `powersync/sync-streams.yaml` or that workflow file deploys to the production PowerSync Cloud instance. A successful `Deploy Supabase (production)` run on `main` also starts this workflow so Sync Streams deploy after schema. The production deploy step retries with backoff if a YAML-only push races schema. Same-repository pull requests that touch those paths run `powersync deploy sync-config --dry-run` and do not deploy. Fork pull requests skip the dry-run with a notice because they do not receive repository secrets. The workflow also supports `workflow_dispatch` from `main` only; a dispatch from any other ref is refused.
 4. Production Action secrets (repo **Settings → Secrets and variables → Actions**):
    - `PS_ADMIN_TOKEN` — PowerSync personal access token
    - `POWERSYNC_INSTANCE_ID` — production PowerSync Cloud instance ID
@@ -402,7 +402,7 @@ Sanctuary enforces a strict separation between local development and production 
 | Environment | Purpose | Supabase Ref | Deployment Mechanism |
 |---|---|---|---|
 | **Development** | Local development, feature branches | `nsplqqaihekmmfznbkzb` | `npm run db:push` / `npm run functions:deploy` via `scripts/supabase-dev.mjs` |
-| **Production** | Live shelter operations (TOSC) | `azfzhbxyxnfqvjehemus` | Schema and edge functions: `.github/workflows/supabase-production.yml` on push to `main`. Sync Streams: `.github/workflows/powersync-sync-streams.yml` on push to `main` |
+| **Production** | Live shelter operations (TOSC) | `azfzhbxyxnfqvjehemus` | Schema and edge functions: `.github/workflows/supabase-production.yml` on push to `main`. Sync Streams: `.github/workflows/powersync-sync-streams.yml` after a successful production schema deploy, and on push to `main` when Sync Streams YAML changes |
 
 > **Safety Guard**: Developers cannot accidentally overwrite production from their local machines. The `scripts/supabase-dev.mjs` wrapper automatically intercepts CLI calls and strictly refuses execution if pointed at the production project ID. Production schema deployments run exclusively through `.github/workflows/supabase-production.yml` using Supavisor IPv4 session pooling. Production Sync Streams deploy exclusively through `.github/workflows/powersync-sync-streams.yml`.
 

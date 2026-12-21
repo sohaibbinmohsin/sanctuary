@@ -44,6 +44,10 @@ export function DonorPicker({
             })),
           )
         })
+        .catch((err) => {
+          console.warn('Donor search failed', err)
+          if (!cancelled) setOptions([])
+        })
         .finally(() => {
           if (!cancelled) setBusy(false)
         })

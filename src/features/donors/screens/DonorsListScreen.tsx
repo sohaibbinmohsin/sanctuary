@@ -14,6 +14,7 @@ export function DonorsListScreen() {
   const { member } = useCurrentMember()
   const [rows, setRows] = useState<DonorListRow[] | null>(null)
   const [query, setQuery] = useState('')
+  const [error, setError] = useState<string | null>(null)
   const dbRef = useRef(db)
   const memberRef = useRef(member)
   dbRef.current = db
@@ -25,7 +26,20 @@ export function DonorsListScreen() {
     const currentDb = dbRef.current
     const currentMember = memberRef.current
     if (!currentDb || !currentMember) return
-    void listDonors(currentDb, currentMember.orgId).then(setRows)
+    let cancelled = false
+    setError(null)
+    void listDonors(currentDb, currentMember.orgId)
+      .then((loaded) => {
+        if (!cancelled) setRows(loaded)
+      })
+      .catch(() => {
+        if (cancelled) return
+        setRows([])
+        setError('Could not load donors.')
+      })
+    return () => {
+      cancelled = true
+    }
   }, [dbReady, orgId])
 
   const loaded = rows !== null
@@ -42,7 +56,9 @@ export function DonorsListScreen() {
   return (
     <section
       className={
-        loaded && list.length === 0 ? 'screen screen--empty' : 'screen'
+        loaded && !error && list.length === 0
+          ? 'screen screen--empty'
+          : 'screen'
       }
     >
       <PageHeader
@@ -56,7 +72,8 @@ export function DonorsListScreen() {
           ) : undefined
         }
       />
-      {!loaded ? null : list.length === 0 ? (
+      {error ? <p className="form-error">{error}</p> : null}
+      {!loaded ? null : error ? null : list.length === 0 ? (
         <EmptyState
           icon={<HandHeart size={28} weight="duotone" />}
           title="No donors yet"

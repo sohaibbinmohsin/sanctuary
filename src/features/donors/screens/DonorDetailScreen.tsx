@@ -33,6 +33,8 @@ export function DonorDetailScreen() {
     Awaited<ReturnType<typeof listGiftsForDonor>>
   >([])
   const [toggleError, setToggleError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [archiveError, setArchiveError] = useState<string | null>(null)
   const dbRef = useRef(db)
   const memberRef = useRef(member)
   dbRef.current = db
@@ -44,24 +46,36 @@ export function DonorDetailScreen() {
     const currentDb = dbRef.current
     const currentMember = memberRef.current
     if (!currentDb || !currentMember || !id) return
-    const row = await getDonor(currentDb, id)
-    if (isCancelled()) return
-    if (!row || row.org_id !== currentMember.orgId) {
-      setDonor(null)
-      setMissing(true)
-      return
-    }
-    setMissing(false)
-    setDonor(row)
-    const received = await listReceivedMonths(currentDb, id)
-    if (isCancelled()) return
-    setMonths(received)
-    if (currentMember.hasModule('ledger')) {
-      const linked = await listGiftsForDonor(currentDb, currentMember.orgId, id)
+    try {
+      const row = await getDonor(currentDb, id)
       if (isCancelled()) return
-      setGifts(linked)
-    } else {
-      setGifts([])
+      if (!row || row.org_id !== currentMember.orgId) {
+        setDonor(null)
+        setMissing(true)
+        setLoadError(null)
+        return
+      }
+      setMissing(false)
+      setLoadError(null)
+      setDonor(row)
+      const received = await listReceivedMonths(currentDb, id)
+      if (isCancelled()) return
+      setMonths(received)
+      if (currentMember.hasModule('ledger')) {
+        const linked = await listGiftsForDonor(
+          currentDb,
+          currentMember.orgId,
+          id,
+        )
+        if (isCancelled()) return
+        setGifts(linked)
+      } else {
+        setGifts([])
+      }
+    } catch {
+      if (isCancelled()) return
+      setDonor(null)
+      setLoadError('Could not load donor.')
     }
   }
 
@@ -72,6 +86,8 @@ export function DonorDetailScreen() {
     setMonths([])
     setGifts([])
     setToggleError(null)
+    setLoadError(null)
+    setArchiveError(null)
     void reload(() => cancelled)
     return () => {
       cancelled = true
@@ -86,6 +102,15 @@ export function DonorDetailScreen() {
           backTo="/donors"
           backLabel="Donors"
         />
+      </section>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <section className="screen">
+        <PageHeader title="Donor" backTo="/donors" backLabel="Donors" />
+        <p className="form-error">{loadError}</p>
       </section>
     )
   }
@@ -123,8 +148,17 @@ export function DonorDetailScreen() {
                     tone: 'danger',
                   })
                   if (!ok || !db) return
-                  await archiveDonor(db, id)
-                  navigate('/donors')
+                  try {
+                    setArchiveError(null)
+                    await archiveDonor(db, id)
+                    navigate('/donors')
+                  } catch (err) {
+                    setArchiveError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not archive donor.',
+                    )
+                  }
                 })()
               }}
             >
@@ -133,6 +167,7 @@ export function DonorDetailScreen() {
           </>
         }
       />
+      {archiveError ? <p className="form-error">{archiveError}</p> : null}
       <div className="panel stack">
         <p>
           Membership type:{' '}

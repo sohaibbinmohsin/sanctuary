@@ -2,11 +2,18 @@
 # Production deploy is this GitHub Action — not a Dashboard paste and not a laptop CLI.
 # Local development must NEVER use these secrets.
 #
-# Production deploy runs only from refs/heads/main (push to main, or
-# workflow_dispatch on main). A dispatch from any other ref is refused.
+# Production deploy runs only from refs/heads/main (push to main, a successful
+# Deploy Supabase (production) run on main, or workflow_dispatch on main).
+# A dispatch from any other ref is refused.
 # Same-repo pull requests dry-run when secrets exist. Fork pull requests
 # (head repo != this repo) skip the dry-run with a notice because they do
 # not receive repository secrets.
+#
+# PowerSync wants Postgres schema first, then Sync Streams. A merge to main
+# that changes supabase/migrations starts Deploy Supabase (production); this
+# workflow then deploys streams after that run succeeds. YAML-only pushes
+# still deploy on push to main, and the deploy step retries with backoff so
+# a race with schema can recover.
 #
 # Required GitHub secrets (Settings → Secrets and variables → Actions):
 #   PS_ADMIN_TOKEN           — PowerSync personal access token
@@ -25,6 +32,10 @@ on:
       - 'powersync/sync-streams.yaml'
       - '.github/workflows/powersync-sync-streams.yml'
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Deploy Supabase (production)']
+    types: [completed]
+    branches: [main]
 
 concurrency:
   group: powersync-sync-streams-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'production' }}
@@ -32,6 +43,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     env:
       PS_ADMIN_TOKEN: ${{ secrets.PS_ADMIN_TOKEN }}
@@ -97,7 +109,22 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
-          npx --yes powersync@0.10.7 deploy sync-config \
-            --directory=powersync \
-            --sync-config-file-path=powersync/sync-streams.yaml \
-            --instance-id "$INSTANCE_ID"
+          attempt=1
+          max_attempts=4
+          delay=5
+          while true; do
+            if npx --yes powersync@0.10.7 deploy sync-config \
+              --directory=powersync \
+              --sync-config-file-path=powersync/sync-streams.yaml \
+              --instance-id "$INSTANCE_ID"; then
+              exit 0
+            fi
+            if [ "$attempt" -ge "$max_attempts" ]; then
+              echo "::error::Sync Streams deploy failed after ${max_attempts} attempts"
+              exit 1
+            fi
+            echo "Deploy attempt ${attempt} failed; retrying in ${delay}s"
+            sleep "$delay"
+            attempt=$((attempt + 1))
+            delay=$((delay * 2))
+          done

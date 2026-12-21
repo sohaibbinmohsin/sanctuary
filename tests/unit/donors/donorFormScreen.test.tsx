@@ -133,4 +133,18 @@ describe('DonorFormScreen', () => {
     expect(screen.getByLabelText(/Monthly amount/)).toHaveValue('7500')
     expect(getDonor).toHaveBeenCalledTimes(1)
   })
+
+  it('shows an error and clears loading when getDonor rejects', async () => {
+    vi.mocked(getDonor).mockRejectedValue(new Error('load failed'))
+    render(
+      <MemoryRouter initialEntries={['/donors/donor-1/edit']}>
+        <Routes>
+          <Route path="/donors/:id/edit" element={<DonorFormScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('Could not load donor.')).toBeInTheDocument()
+    expect(screen.queryByText('Loading donor…')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Save/i })).not.toBeInTheDocument()
+  })
 })
