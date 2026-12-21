@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, it, expect } from 'vitest'
+import { AppSchema } from '@/features/sync/powersync/schema'
 
 describe('donors migration', () => {
   const migrationPath = resolve(
@@ -29,5 +30,34 @@ describe('donors migration', () => {
     expect(sql).toContain('public.donors')
     expect(sql).toContain('public.donor_received_months')
     expect(sql).not.toMatch(/create policy .* on public\.donors .* to anon/i)
+  })
+
+  it('includes donor tables and ledger donor_id in the PowerSync schema', () => {
+    const membership = AppSchema.tables.find((t) => t.name === 'membership_types')
+    const donors = AppSchema.tables.find((t) => t.name === 'donors')
+    const months = AppSchema.tables.find((t) => t.name === 'donor_received_months')
+    const ledger = AppSchema.tables.find((t) => t.name === 'ledger_entries')
+    expect(membership?.columns.some((c) => c.name === 'archived')).toBe(true)
+    expect(donors?.columns.some((c) => c.name === 'display_name')).toBe(true)
+    expect(months?.columns.some((c) => c.name === 'month')).toBe(true)
+    expect(ledger?.columns.some((c) => c.name === 'donor_id')).toBe(true)
+  })
+
+  it('syncs donor tables on sanctuary_org_data and leaves sync-rules.yaml unused', () => {
+    const streams = readFileSync(
+      resolve(process.cwd(), 'powersync/sync-streams.yaml'),
+      'utf8',
+    )
+    expect(streams).toContain('SELECT * FROM membership_types WHERE org_id IN user_orgs')
+    expect(streams).toContain('SELECT * FROM donors WHERE org_id IN user_orgs')
+    expect(streams).toContain(
+      'SELECT * FROM donor_received_months WHERE org_id IN user_orgs',
+    )
+    const rules = readFileSync(
+      resolve(process.cwd(), 'powersync/sync-rules.yaml'),
+      'utf8',
+    )
+    expect(rules).not.toContain('membership_types')
+    expect(rules).not.toContain('donor_received_months')
   })
 })

@@ -115,11 +115,12 @@ const ledger_entries = new Table(
     entry_date: column.text,
     notes: column.text,
     animal_id: column.text,
+    donor_id: column.text,
     is_anonymous: column.integer,
     hide_from_public: column.integer, // 0/1
     created_at: column.text,
   },
-  { indexes: { by_org: ['org_id'], by_animal: ['animal_id'] } },
+  { indexes: { by_org: ['org_id'], by_animal: ['animal_id'], by_donor: ['donor_id'] } },
 )
 
 const photos = new Table(
@@ -235,6 +236,40 @@ const report_photos = new Table(
   { indexes: { by_report: ['report_id'] } },
 )
 
+const membership_types = new Table(
+  {
+    org_id: column.text,
+    label: column.text,
+    archived: column.integer,
+    created_at: column.text,
+  },
+  { indexes: { by_org: ['org_id'] } },
+)
+
+const donors = new Table(
+  {
+    org_id: column.text,
+    display_name: column.text,
+    membership_type_id: column.text,
+    monthly_amount_cents: column.integer,
+    currency: column.text,
+    archived: column.integer,
+    created_at: column.text,
+    updated_at: column.text,
+  },
+  { indexes: { by_org: ['org_id'], by_type: ['membership_type_id'] } },
+)
+
+const donor_received_months = new Table(
+  {
+    org_id: column.text,
+    donor_id: column.text,
+    month: column.text,
+    created_at: column.text,
+  },
+  { indexes: { by_org: ['org_id'], by_donor: ['donor_id'] } },
+)
+
 export const AppSchema = new Schema({
   organizations,
   org_members,
@@ -250,6 +285,9 @@ export const AppSchema = new Schema({
   checklist_checks,
   rescue_reports,
   report_photos,
+  membership_types,
+  donors,
+  donor_received_months,
 })
 
 export const schema = AppSchema
@@ -277,3 +315,6 @@ export type ChecklistItemRecord = Database['checklist_items']
 export type ChecklistCheckRecord = Database['checklist_checks']
 export type RescueReportRecord = Database['rescue_reports']
 export type ReportPhotoRecord = Database['report_photos']
+export type MembershipTypeRecord = Database['membership_types']
+export type DonorRecord = Database['donors']
+export type DonorReceivedMonthRecord = Database['donor_received_months']
