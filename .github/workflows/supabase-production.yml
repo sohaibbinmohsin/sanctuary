@@ -51,9 +51,11 @@ jobs:
             exit 1
           fi
 
+      # Pin a fixed CLI so this job does not resolve `latest` through the
+      # GitHub API. That lookup failed with "rate limit exceeded".
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.7.0
 
       - name: Push migrations
         run: |
