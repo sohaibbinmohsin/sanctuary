@@ -436,7 +436,31 @@ describe('ReportsListScreen', () => {
     expect(screen.getByRole('checkbox', { name: 'Accepted' })).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Dispatched' })).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Attended' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
+  })
+
+  it('shows Clear filters only after an In progress stage is selected', async () => {
+    mockInProgressStageReports()
+
+    render(
+      <MemoryRouter>
+        <ReportsListScreen />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('PARC-R401')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Open stage filter' }))
+
+    expect(await screen.findByRole('group', { name: 'In progress stages' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Dispatched' }))
+    expect(await screen.findByRole('button', { name: 'Clear filters' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Dispatched' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
+    })
   })
 
   it('opens the In progress stage dropdown as a sheet on mobile', async () => {
@@ -458,7 +482,7 @@ describe('ReportsListScreen', () => {
     expect(screen.getByRole('checkbox', { name: 'Accepted' })).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Dispatched' })).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Attended' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
   })
 
   it('filters the loaded In progress list by one or more selected stages and labels the control', async () => {

@@ -131,18 +131,21 @@
   flex-shrink: 0;
 }
 
+.reports-status-filter .reports-stage-filter__control,
 .reports-stage-filter__control {
   display: inline-flex;
-  align-items: center;
+  align-items: stretch;
   gap: 0.1rem;
-  padding: 0;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.85rem;
 }
 
 .reports-stage-filter__label,
 .reports-stage-filter__toggle {
   display: inline-flex;
   align-items: center;
-  min-height: 2.25rem;
+  align-self: stretch;
+  min-height: 0;
   border: none;
   background: transparent;
   color: inherit;
@@ -152,12 +155,12 @@
 
 .reports-stage-filter__label {
   gap: 0.35rem;
-  padding: 0.35rem 0.2rem 0.35rem 0.85rem;
+  padding: 0 0.2rem 0 0.85rem;
 }
 
 .reports-stage-filter__toggle {
   justify-content: center;
-  padding: 0.35rem 0.7rem 0.35rem 0.2rem;
+  padding: 0 0.7rem 0 0.2rem;
 }
 
 .reports-stage-filter .chip--menu span:first-child {

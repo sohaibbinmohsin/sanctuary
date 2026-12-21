@@ -105,9 +105,11 @@ export function InProgressStageFilter({
           <span>{stageLabel}</span>
         </label>
       ))}
-      <button type="button" className="reports-stage-filter__clear" onClick={clearFilters}>
-        Clear filters
-      </button>
+      {selectedStages.length > 0 ? (
+        <button type="button" className="reports-stage-filter__clear" onClick={clearFilters}>
+          Clear filters
+        </button>
+      ) : null}
     </div>
   )
 
