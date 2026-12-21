@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { LossReportsListScreen } from '@/features/reports/screens/LossReportsListScreen'
 import { LossReportDetailScreen } from '@/features/reports/screens/LossReportDetailScreen'
+import { supabase } from '@/shared/lib/supabase'
 
 const listLossReports = vi.fn()
 const getLossReport = vi.fn()
@@ -45,6 +46,12 @@ describe('staff loss reports', () => {
   beforeEach(() => {
     listLossReports.mockReset()
     getLossReport.mockReset()
+    vi.mocked(supabase.auth.getSession).mockResolvedValue({
+      data: {
+        session: { user: { email: 'sohaibbinmohsin@gmail.com' } } as never,
+      },
+      error: null,
+    })
   })
 
   it('lists submitted loss reports for staff', async () => {

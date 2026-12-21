@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { Heart } from '@phosphor-icons/react'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { EmptyState } from '@/shared/ui/EmptyState'
 import { listLossReports, type LossReport } from '@/features/reports/domain/lossReports'
+import { useLossReportAccess } from '@/features/reports/hooks/useLossReportAccess'
 import '@/features/reports/reports.css'
 
 export function LossReportsListScreen() {
+  const { allowed, loading: accessLoading } = useLossReportAccess()
   const [reports, setReports] = useState<LossReport[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (accessLoading || !allowed) return
     let mounted = true
     void listLossReports()
       .then((rows) => {
@@ -26,7 +29,20 @@ export function LossReportsListScreen() {
     return () => {
       mounted = false
     }
-  }, [])
+  }, [accessLoading, allowed])
+
+  if (accessLoading) {
+    return (
+      <section className="screen">
+        <PageHeader title="Loss reports" backTo="/reports" backLabel="Reports" />
+        <p>Loading loss reports…</p>
+      </section>
+    )
+  }
+
+  if (!allowed) {
+    return <Navigate to="/reports" replace />
+  }
 
   return (
     <section className={loading || reports.length > 0 ? 'screen' : 'screen screen--empty'}>

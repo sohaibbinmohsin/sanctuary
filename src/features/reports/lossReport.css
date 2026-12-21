@@ -236,6 +236,30 @@
   object-fit: cover;
 }
 
+.loss-report__confirm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1.15rem 1.2rem 1.25rem;
+  border: 1px solid var(--color-border, #c5d0c8);
+  border-radius: var(--radius-xl, 14px);
+  background: var(--color-surface, #f7faf8);
+}
+
+.loss-report__confirm-card .public-report__title,
+.loss-report__confirm-card .public-report__subtitle,
+.loss-report__confirm-card .loss-report__lead {
+  margin: 0;
+}
+
+.loss-report__confirm-card .public-report__actions {
+  margin-top: 0.35rem;
+}
+
+.loss-report__confirm-card .public-report__btn {
+  text-decoration: none;
+}
+
 .loss-staff-list {
   list-style: none;
   margin: 0;

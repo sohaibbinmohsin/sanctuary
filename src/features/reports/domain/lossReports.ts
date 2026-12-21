@@ -1,4 +1,12 @@
 import { supabase } from '@/shared/lib/supabase'
+import { canViewLossReports } from '@/features/reports/domain/lossReportAccess'
+
+async function assertCanViewLossReports(): Promise<void> {
+  const { data } = await supabase.auth.getSession()
+  if (!canViewLossReports(data.session?.user?.email)) {
+    throw new Error('Loss reports are not available for this account.')
+  }
+}
 
 export type LossReportMedia = {
   id: string
@@ -81,6 +89,7 @@ function asReport(row: Record<string, unknown>, media: LossReportMedia[]): LossR
 }
 
 export async function listLossReports(): Promise<LossReport[]> {
+  await assertCanViewLossReports()
   const { data, error } = await supabase
     .from('loss_reports')
     .select('*')
@@ -91,6 +100,7 @@ export async function listLossReports(): Promise<LossReport[]> {
 }
 
 export async function getLossReport(id: string): Promise<LossReport | null> {
+  await assertCanViewLossReports()
   const { data, error } = await supabase.from('loss_reports').select('*').eq('id', id).maybeSingle()
   if (error) throw new Error(error.message)
   if (!data) return null

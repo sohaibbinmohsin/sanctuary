@@ -10,7 +10,6 @@ import { PublicReportTrackScreen } from '@/features/reports/screens/PublicReport
 import { PrivacyScreen } from '@/features/legal/screens/PrivacyScreen'
 import { TermsScreen } from '@/features/legal/screens/TermsScreen'
 import { PublicLossReportScreen } from '@/features/reports/screens/PublicLossReportScreen'
-import { PublicLossReportReceivedScreen } from '@/features/reports/screens/PublicLossReportReceivedScreen'
 import { isPlaygroundPath } from '@/features/playground/mode'
 import { isReservedPublicSlug } from '@/shared/lib/public/slug'
 import { supabase, supabaseConfigured } from '@/shared/lib/supabase'
@@ -122,7 +121,7 @@ export default function App() {
                   </>
                 }
               />
-              <Route path="/report/loss/received/:reportNumber" element={<PublicLossReportReceivedScreen />} />
+              <Route path="/report/loss/received/:reportNumber" element={<Navigate to="/report/loss" replace />} />
               <Route path="/*" element={<PublicSlugOrApp />} />
             </Routes>
           ) : (
@@ -153,7 +152,7 @@ export default function App() {
                   </>
                 }
               />
-              <Route path="/report/loss/received/:reportNumber" element={<PublicLossReportReceivedScreen />} />
+              <Route path="/report/loss/received/:reportNumber" element={<Navigate to="/report/loss" replace />} />
               <Route path="/:slug" element={<PublicShelterScreen />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
