@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
@@ -588,6 +590,20 @@ describe('ReportsListScreen', () => {
     expect(screen.getByText(/Previously cached report/i)).toBeInTheDocument()
     // No skeletons should be rendered
     expect(document.querySelector('.skeleton')).toBeNull()
+  })
+
+  it('keeps one chip inset on the In progress pill and the same badge gap as New reports', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/features/reports/reports.css'), 'utf8')
+    const control = css.match(/\.reports-stage-filter__control\s*\{([^}]+)\}/)?.[1] ?? ''
+    const label = css.match(/\.reports-stage-filter__label\s*\{([^}]+)\}/)?.[1] ?? ''
+    const toggle = css.match(/\.reports-stage-filter__toggle\s*\{[^}]*padding:[^}]+\}/)?.[0] ?? ''
+
+    expect(control).toMatch(/padding:\s*0\.35rem 0\.85rem/)
+    expect(label).toMatch(/padding:\s*0 0\.2rem 0 0;/)
+    expect(label).not.toMatch(/padding:[^;]*0\.85rem/)
+    expect(label).not.toMatch(/gap:/)
+    expect(toggle).toMatch(/padding:\s*0 0 0 0\.2rem;/)
+    expect(toggle).not.toMatch(/padding:[^;]*0\.7rem/)
   })
 })
 

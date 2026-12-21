@@ -154,13 +154,12 @@
 }
 
 .reports-stage-filter__label {
-  gap: 0.35rem;
-  padding: 0 0.2rem 0 0.85rem;
+  padding: 0 0.2rem 0 0;
 }
 
 .reports-stage-filter__toggle {
   justify-content: center;
-  padding: 0 0.7rem 0 0.2rem;
+  padding: 0 0 0 0.2rem;
 }
 
 .reports-stage-filter .chip--menu span:first-child {
