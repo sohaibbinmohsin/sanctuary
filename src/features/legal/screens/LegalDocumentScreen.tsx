@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { SanctuaryFooter } from '@/shared/ui/SanctuaryFooter'
 import {
   LEGAL_CONTACT_EMAIL,
@@ -11,7 +11,6 @@ import '@/features/legal/legal.css'
 
 type LegalDocumentScreenProps = {
   document: LegalDocument
-  currentPath: '/privacy' | '/terms'
 }
 
 function renderParagraph(text: string) {
@@ -46,7 +45,7 @@ function renderParagraph(text: string) {
   })
 }
 
-export function LegalDocumentScreen({ document, currentPath }: LegalDocumentScreenProps) {
+export function LegalDocumentScreen({ document }: LegalDocumentScreenProps) {
   useEffect(() => {
     const previousTitle = window.document.title
     window.document.title = `Sanctuary | ${document.title}`
@@ -63,15 +62,6 @@ export function LegalDocumentScreen({ document, currentPath }: LegalDocumentScre
             <img src="/sanctuary-logo.svg" alt="" width={40} height={40} />
             <span className="legal-page__brand-name">Sanctuary</span>
           </Link>
-          <nav className="legal-page__nav" aria-label="Legal">
-            <NavLink to="/privacy" aria-current={currentPath === '/privacy' ? 'page' : undefined}>
-              Privacy policy
-            </NavLink>
-            <NavLink to="/terms" aria-current={currentPath === '/terms' ? 'page' : undefined}>
-              Terms of use
-            </NavLink>
-            <Link to="/report">Report a case</Link>
-          </nav>
         </div>
       </header>
 

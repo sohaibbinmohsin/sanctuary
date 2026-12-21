@@ -83,7 +83,6 @@ export function SanctuaryFooter() {
             <Link to="/privacy">Privacy policy</Link>
             <Link to="/terms">Terms of use</Link>
           </nav>
-          <a href="mailto:hello@themohsinproject.org">hello@themohsinproject.org</a>
         </div>
       </div>
     </footer>

@@ -56,10 +56,15 @@ describe('PrivacyScreen', () => {
     expect(body).toMatch(/notes/i)
   })
 
-  it('links to the terms page and the report form', () => {
-    renderPage(<PrivacyScreen />)
+  it('keeps legal links in the footer and leaves the header as the logo only', () => {
+    const { container } = renderPage(<PrivacyScreen />)
+    const header = container.querySelector('.legal-page__header')
+    expect(header).not.toBeNull()
+    expect(header?.querySelector('a[href="/privacy"]')).toBeNull()
+    expect(header?.querySelector('a[href="/terms"]')).toBeNull()
+    expect(header?.querySelector('a[href="/report"]')).toBeNull()
+    expect(header?.querySelector('a[aria-label="Sanctuary Home"]')).not.toBeNull()
     expect(screen.getAllByRole('link', { name: /terms of use/i }).some((link) => link.getAttribute('href') === '/terms')).toBe(true)
-    expect(screen.getByRole('link', { name: /report a case/i })).toHaveAttribute('href', '/report')
   })
 
   it('contains strictly zero em-dashes', () => {
