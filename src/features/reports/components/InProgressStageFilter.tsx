@@ -47,6 +47,14 @@ export function InProgressStageFilter({
   }, [selected])
 
   useLayoutEffect(() => {
+    if (!selected) return
+    const trigger = triggerRef.current
+    if (typeof trigger?.scrollIntoView === 'function') {
+      trigger.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+    }
+  }, [selected, selectedStages])
+
+  useLayoutEffect(() => {
     if (!open || isMobile || !triggerRef.current) return
     const rect = triggerRef.current.getBoundingClientRect()
     setCardPos({ top: rect.bottom + 8, left: rect.left })

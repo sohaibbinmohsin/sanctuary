@@ -164,6 +164,20 @@
   max-width: 16rem;
 }
 
+@media (max-width: 640px) {
+  .reports-stage-filter__control {
+    max-width: calc(100vw - 2.5rem);
+  }
+
+  .reports-stage-filter__label {
+    min-width: 0;
+  }
+
+  .reports-stage-filter__label span:first-child {
+    max-width: 11.5rem;
+  }
+}
+
 .reports-stage-filter__card {
   position: fixed;
   z-index: 40;
