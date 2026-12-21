@@ -2,12 +2,13 @@
 # Production deploy is this GitHub Action — not a Dashboard paste and not a laptop CLI.
 # Local development must NEVER use these secrets.
 #
+# Pull requests never deploy. Same-repo PRs dry-run when PS_ADMIN_TOKEN and
+# POWERSYNC_INSTANCE_ID are set. If those secrets are missing, or the PR is
+# from a fork, the dry-run is skipped with a notice and the check succeeds.
 # Production deploy runs only from refs/heads/main (push to main, a successful
 # Deploy Supabase (production) run on main, or workflow_dispatch on main).
-# A dispatch from any other ref is refused.
-# Same-repo pull requests dry-run when secrets exist. Fork pull requests
-# (head repo != this repo) skip the dry-run with a notice because they do
-# not receive repository secrets.
+# A dispatch from any other ref is refused. Missing secrets fail the
+# production deploy closed.
 #
 # PowerSync wants Postgres schema first, then Sync Streams. A merge to main
 # that changes supabase/migrations starts Deploy Supabase (production); this
@@ -42,8 +43,54 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  dry-run:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      PS_ADMIN_TOKEN: ${{ secrets.PS_ADMIN_TOKEN }}
+      INSTANCE_ID: ${{ secrets.POWERSYNC_INSTANCE_ID }}
+
+    steps:
+      - name: Skip dry-run for fork pull requests
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          set -euo pipefail
+          echo "::notice::Skipping Sync Streams dry-run: this pull request is from a fork (${HEAD_REPO}), which does not receive repository secrets."
+
+      - name: Skip dry-run when production secrets are unset
+        id: secrets
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          set -euo pipefail
+          if [ -z "${PS_ADMIN_TOKEN}" ] || [ -z "${INSTANCE_ID}" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping Sync Streams dry-run: PS_ADMIN_TOKEN and POWERSYNC_INSTANCE_ID are not both set. Production deploy on main still fails closed until those secrets exist in repo Settings → Secrets and variables → Actions."
+          else
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: github.event.pull_request.head.repo.full_name == github.repository && steps.secrets.outputs.available == 'true'
+
+      - uses: actions/setup-node@v4
+        if: github.event.pull_request.head.repo.full_name == github.repository && steps.secrets.outputs.available == 'true'
+        with:
+          node-version: '22'
+
+      - name: Validate Sync Streams (dry-run)
+        if: github.event.pull_request.head.repo.full_name == github.repository && steps.secrets.outputs.available == 'true'
+        run: |
+          set -euo pipefail
+          npx --yes powersync@0.10.7 deploy sync-config \
+            --directory=powersync \
+            --sync-config-file-path=powersync/sync-streams.yaml \
+            --instance-id "$INSTANCE_ID" \
+            --dry-run
+
   deploy:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-latest
     env:
       PS_ADMIN_TOKEN: ${{ secrets.PS_ADMIN_TOKEN }}
@@ -51,7 +98,7 @@ jobs:
 
     steps:
       - name: Refuse production deploy from non-main refs
-        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/main'
+        if: github.ref != 'refs/heads/main'
         env:
           CURRENT_REF: ${{ github.ref }}
         run: |
@@ -59,19 +106,11 @@ jobs:
           echo "::error::Production Sync Streams deploy runs only from refs/heads/main. Refusing ref: ${CURRENT_REF}"
           exit 1
 
-      - name: Skip dry-run for fork pull requests
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
-        env:
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-        run: |
-          set -euo pipefail
-          echo "::notice::Skipping Sync Streams dry-run: this pull request is from a fork (${HEAD_REPO}), which does not receive repository secrets. Same-repo pull requests still dry-run when PS_ADMIN_TOKEN and POWERSYNC_INSTANCE_ID are set."
-
       - uses: actions/checkout@v4
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.ref == 'refs/heads/main'
 
       - name: Check required secrets
-        if: (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        if: github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
           missing=0
@@ -91,22 +130,12 @@ jobs:
           fi
 
       - uses: actions/setup-node@v4
-        if: (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        if: github.ref == 'refs/heads/main'
         with:
           node-version: '22'
 
-      - name: Validate Sync Streams (dry-run)
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          set -euo pipefail
-          npx --yes powersync@0.10.7 deploy sync-config \
-            --directory=powersync \
-            --sync-config-file-path=powersync/sync-streams.yaml \
-            --instance-id "$INSTANCE_ID" \
-            --dry-run
-
       - name: Deploy Sync Streams
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
           attempt=1

@@ -1,8 +1,9 @@
 # PowerSync Sync Streams (edition 3).
 # Production deploy: GitHub Action .github/workflows/powersync-sync-streams.yml
 # (push to main, after a successful Deploy Supabase (production) run on main,
-# or workflow_dispatch from main). Same-repo pull requests run --dry-run only.
-# Fork pull requests skip the dry-run (no repository secrets).
+# or workflow_dispatch from main). Same-repo pull requests run --dry-run only
+# when production secrets are set; otherwise the dry-run is skipped. Fork
+# pull requests skip the dry-run (no repository secrets). Pull requests never deploy.
 # Filters all tenant data to orgs the signed-in user belongs to.
 
 config:
