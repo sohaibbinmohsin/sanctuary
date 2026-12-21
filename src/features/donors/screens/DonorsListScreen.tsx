@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { HandHeart } from '@phosphor-icons/react'
 import { useDb } from '@/shared/hooks/useDb'
@@ -12,36 +12,51 @@ import { EmptyState } from '@/shared/ui/EmptyState'
 export function DonorsListScreen() {
   const db = useDb()
   const { member } = useCurrentMember()
-  const [rows, setRows] = useState<DonorListRow[]>([])
+  const [rows, setRows] = useState<DonorListRow[] | null>(null)
   const [query, setQuery] = useState('')
+  const dbRef = useRef(db)
+  const memberRef = useRef(member)
+  dbRef.current = db
+  memberRef.current = member
+  const orgId = member?.orgId ?? null
+  const dbReady = Boolean(db)
 
   useEffect(() => {
-    if (!db || !member) return
-    void listDonors(db, member.orgId).then(setRows)
-  }, [db, member])
+    const currentDb = dbRef.current
+    const currentMember = memberRef.current
+    if (!currentDb || !currentMember) return
+    void listDonors(currentDb, currentMember.orgId).then(setRows)
+  }, [dbReady, orgId])
+
+  const loaded = rows !== null
+  const list = rows ?? []
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return rows
-    return rows.filter((row) =>
+    if (!q) return list
+    return list.filter((row) =>
       (row.display_name ?? '').toLowerCase().includes(q),
     )
-  }, [rows, query])
+  }, [list, query])
 
   return (
-    <section className={rows.length === 0 ? 'screen screen--empty' : 'screen'}>
+    <section
+      className={
+        loaded && list.length === 0 ? 'screen screen--empty' : 'screen'
+      }
+    >
       <PageHeader
         title="Donors"
         subtitle="monthly commitments for this shelter."
         actions={
-          rows.length > 0 ? (
+          list.length > 0 ? (
             <Button to="/donors/new" variant="accent">
               Add donor
             </Button>
           ) : undefined
         }
       />
-      {rows.length === 0 ? (
+      {!loaded ? null : list.length === 0 ? (
         <EmptyState
           icon={<HandHeart size={28} weight="duotone" />}
           title="No donors yet"
@@ -57,29 +72,33 @@ export function DonorsListScreen() {
             placeholder="Search by name"
             aria-label="Search donors"
           />
-          <div className="panel">
-            {visible.map((row) => (
-              <Link
-                key={row.id}
-                to={`/donors/${row.id}`}
-                className="list-item list-item--row"
-              >
-                <div className="list-item__body">
-                  <strong>{row.display_name}</strong>
-                  <div className="muted">
-                    <span>{row.membership_type_label?.trim() || '—'}</span>
-                    {' · '}
-                    {row.monthly_amount_cents
-                      ? formatCurrency(
-                          row.monthly_amount_cents,
-                          member?.currency,
-                        )
-                      : '—'}
+          {visible.length === 0 ? (
+            <p className="muted">No donors match that name.</p>
+          ) : (
+            <div className="panel">
+              {visible.map((row) => (
+                <Link
+                  key={row.id}
+                  to={`/donors/${row.id}`}
+                  className="list-item list-item--row"
+                >
+                  <div className="list-item__body">
+                    <strong>{row.display_name}</strong>
+                    <div className="muted">
+                      <span>{row.membership_type_label?.trim() || '—'}</span>
+                      {' · '}
+                      {row.monthly_amount_cents
+                        ? formatCurrency(
+                            row.monthly_amount_cents,
+                            member?.currency,
+                          )
+                        : '—'}
+                    </div>
                   </div>
-                </div>
-              </Link>
-            ))}
-          </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </>
       )}
     </section>

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { DonorsListScreen } from '@/features/donors/screens/DonorsListScreen'
@@ -42,5 +42,19 @@ describe('DonorsListScreen', () => {
       'href',
       '/donors/new',
     )
+  })
+
+  it('shows copy when search matches no donors', async () => {
+    render(
+      <MemoryRouter>
+        <DonorsListScreen />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('Member A')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Search donors'), {
+      target: { value: 'No such member' },
+    })
+    expect(screen.getByText('No donors match that name.')).toBeInTheDocument()
+    expect(screen.queryByText('Member A')).not.toBeInTheDocument()
   })
 })

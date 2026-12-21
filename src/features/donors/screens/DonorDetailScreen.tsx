@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useDb } from '@/shared/hooks/useDb'
 import { useCurrentMember } from '@/shared/hooks/useCurrentMember'
@@ -32,26 +32,51 @@ export function DonorDetailScreen() {
   const [gifts, setGifts] = useState<
     Awaited<ReturnType<typeof listGiftsForDonor>>
   >([])
+  const [toggleError, setToggleError] = useState<string | null>(null)
+  const dbRef = useRef(db)
+  const memberRef = useRef(member)
+  dbRef.current = db
+  memberRef.current = member
+  const orgId = member?.orgId ?? null
+  const dbReady = Boolean(db)
 
-  async function reload() {
-    if (!db || !member || !id) return
-    const row = await getDonor(db, id)
-    if (!row || row.org_id !== member.orgId) {
+  async function reload(isCancelled: () => boolean = () => false) {
+    const currentDb = dbRef.current
+    const currentMember = memberRef.current
+    if (!currentDb || !currentMember || !id) return
+    const row = await getDonor(currentDb, id)
+    if (isCancelled()) return
+    if (!row || row.org_id !== currentMember.orgId) {
+      setDonor(null)
       setMissing(true)
       return
     }
+    setMissing(false)
     setDonor(row)
-    setMonths(await listReceivedMonths(db, id))
-    if (member.hasModule('ledger')) {
-      setGifts(await listGiftsForDonor(db, member.orgId, id))
+    const received = await listReceivedMonths(currentDb, id)
+    if (isCancelled()) return
+    setMonths(received)
+    if (currentMember.hasModule('ledger')) {
+      const linked = await listGiftsForDonor(currentDb, currentMember.orgId, id)
+      if (isCancelled()) return
+      setGifts(linked)
     } else {
       setGifts([])
     }
   }
 
   useEffect(() => {
-    void reload()
-  }, [db, member, id])
+    let cancelled = false
+    setMissing(false)
+    setDonor(null)
+    setMonths([])
+    setGifts([])
+    setToggleError(null)
+    void reload(() => cancelled)
+    return () => {
+      cancelled = true
+    }
+  }, [dbReady, orgId, id])
 
   if (missing) {
     return (
@@ -122,20 +147,34 @@ export function DonorDetailScreen() {
       </div>
       <div className="panel stack">
         <h2>Months received</h2>
+        {toggleError ? <p className="form-error">{toggleError}</p> : null}
         {monthKeys.map((month) => {
           const received = months.includes(month)
           return (
             <button
               key={month}
               type="button"
-              className="check-row"
+              className="list-item list-item--row check-row"
+              aria-pressed={received}
               onClick={() => {
                 if (!db || !member) return
-                void toggleReceivedMonth(db, {
-                  orgId: member.orgId,
-                  donorId: id,
-                  month,
-                }).then(() => reload())
+                void (async () => {
+                  try {
+                    setToggleError(null)
+                    await toggleReceivedMonth(db, {
+                      orgId: member.orgId,
+                      donorId: id,
+                      month,
+                    })
+                    await reload()
+                  } catch (err) {
+                    setToggleError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not update month.',
+                    )
+                  }
+                })()
               }}
             >
               {month} · {received ? 'Received' : 'Not received'}
@@ -151,7 +190,11 @@ export function DonorDetailScreen() {
           <p className="muted">No gifts linked yet</p>
         ) : (
           gifts.map((gift) => (
-            <Link key={gift.id} to={`/ledger/${gift.id}`}>
+            <Link
+              key={gift.id}
+              to={`/ledger/${gift.id}`}
+              className="list-item list-item--row"
+            >
               {formatCurrency(gift.amount_cents ?? 0, member.currency)} ·{' '}
               {gift.entry_date} · {gift.category_label}
               {gift.notes ? ` · ${gift.notes}` : ''}

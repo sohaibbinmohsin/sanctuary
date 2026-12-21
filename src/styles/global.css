@@ -3580,6 +3580,19 @@ a.primary {
   gap: var(--space-3);
 }
 
+a.list-item {
+  color: var(--color-ink);
+  text-decoration: none;
+  min-height: var(--touch-min);
+}
+
+button.list-item {
+  width: 100%;
+  min-height: var(--touch-min);
+  text-align: left;
+  color: var(--color-ink);
+}
+
 /* Keep actions top-aligned when the body has notes under the title */
 .list-item--row:has(.list-item__notes) {
   align-items: flex-start;
@@ -3883,6 +3896,10 @@ a.primary {
   font-size: var(--text-sm);
   color: var(--color-ink);
   line-height: 1.4;
+}
+
+button.check-row {
+  min-height: var(--touch-min);
 }
 
 .check-row input {

@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useDb } from '@/shared/hooks/useDb'
 import { useCurrentMember } from '@/shared/hooks/useCurrentMember'
@@ -12,7 +12,16 @@ import { toCents } from '@/features/ledger/domain/ledger'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { Button } from '@/shared/ui/Button'
 import { SelectField, TextField } from '@/shared/ui/Field'
+import { AnimalLoader } from '@/shared/ui/AnimalLoader'
 import type { MembershipTypeRecord } from '@/features/sync/powersync/schema'
+
+function mergeArchivedType(
+  types: MembershipTypeRecord[],
+  archived: MembershipTypeRecord | null,
+): MembershipTypeRecord[] {
+  if (!archived || types.some((t) => t.id === archived.id)) return types
+  return [...types, archived]
+}
 
 export function DonorFormScreen() {
   const { id } = useParams<{ id: string }>()
@@ -26,16 +35,45 @@ export function DonorFormScreen() {
   const [amount, setAmount] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [loading, setLoading] = useState(isEdit)
+  const [missing, setMissing] = useState(false)
+  const archivedTypeRef = useRef<MembershipTypeRecord | null>(null)
+  const dbRef = useRef(db)
+  const memberRef = useRef(member)
+  dbRef.current = db
+  memberRef.current = member
+  const orgId = member?.orgId ?? null
+  const dbReady = Boolean(db)
 
   useEffect(() => {
-    if (!db || !member) return
-    void listMembershipTypes(db, member.orgId).then(setTypes)
-  }, [db, member])
+    const currentDb = dbRef.current
+    const currentMember = memberRef.current
+    if (!currentDb || !currentMember) return
+    void listMembershipTypes(currentDb, currentMember.orgId).then((loaded) => {
+      setTypes(mergeArchivedType(loaded, archivedTypeRef.current))
+    })
+  }, [dbReady, orgId])
 
   useEffect(() => {
-    if (!db || !member || !id) return
-    void getDonor(db, id).then((donor) => {
-      if (!donor || donor.org_id !== member.orgId) return
+    const currentDb = dbRef.current
+    const currentMember = memberRef.current
+    if (!currentDb || !currentMember || !id) {
+      setLoading(false)
+      setMissing(false)
+      archivedTypeRef.current = null
+      return
+    }
+    let cancelled = false
+    setLoading(true)
+    setMissing(false)
+    archivedTypeRef.current = null
+    void getDonor(currentDb, id).then((donor) => {
+      if (cancelled) return
+      if (!donor || donor.org_id !== currentMember.orgId) {
+        setMissing(true)
+        setLoading(false)
+        return
+      }
       setName(donor.display_name ?? '')
       setTypeId(donor.membership_type_id ?? '')
       setAmount(
@@ -43,27 +81,27 @@ export function DonorFormScreen() {
           ? String(donor.monthly_amount_cents / 100)
           : '',
       )
-      if (
-        donor.membership_type_id &&
-        !types.some((t) => t.id === donor.membership_type_id)
-      ) {
-        setTypes((prev) => [
-          ...prev,
-          {
-            id: donor.membership_type_id!,
-            org_id: member.orgId,
-            label: donor.membership_type_label ?? 'Archived type',
-            archived: 1,
-            created_at: donor.created_at,
-          },
-        ])
+      if (donor.membership_type_id) {
+        const archived: MembershipTypeRecord = {
+          id: donor.membership_type_id,
+          org_id: currentMember.orgId,
+          label: donor.membership_type_label ?? 'Archived type',
+          archived: 1,
+          created_at: donor.created_at,
+        }
+        archivedTypeRef.current = archived
+        setTypes((prev) => mergeArchivedType(prev, archived))
       }
+      setLoading(false)
     })
-  }, [db, member, id, types])
+    return () => {
+      cancelled = true
+    }
+  }, [dbReady, orgId, id])
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!db || !member) return
+    if (!db || !member || missing) return
     if (!name.trim()) {
       setError('Enter a donor name.')
       return
@@ -98,6 +136,26 @@ export function DonorFormScreen() {
     } finally {
       setBusy(false)
     }
+  }
+
+  if (loading) {
+    return (
+      <section className="screen">
+        <AnimalLoader label="Loading donor…" />
+      </section>
+    )
+  }
+
+  if (missing) {
+    return (
+      <section className="screen">
+        <PageHeader
+          title="Donor not found"
+          backTo="/donors"
+          backLabel="Donors"
+        />
+      </section>
+    )
   }
 
   return (
