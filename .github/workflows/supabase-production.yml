@@ -6,6 +6,10 @@
 # - Skip `supabase link` (CLI SchemaError on API key inserted_at).
 # - Use Supavisor session-mode pooler (IPv4). Direct db.* hosts are IPv6-only and
 #   GitHub Actions cannot connect (ECONNREFUSED / network unreachable).
+# - Push deploys run only on main. A workflow_dispatch from any other ref is refused
+#   before checkout, migrations, or function deploy.
+# - Keep every line of a `run:` block indented. Unindented Python breaks the YAML,
+#   and GitHub then records a failed run even on a pull-request branch.
 
 name: Deploy Supabase (production)
 
@@ -16,6 +20,7 @@ on:
       - 'supabase/migrations/**'
       - 'supabase/functions/**'
       - 'supabase/config.toml'
+      - 'scripts/schedule-report-alerts-cron.py'
       - '.github/workflows/supabase-production.yml'
   workflow_dispatch:
 
@@ -28,9 +33,20 @@ jobs:
       SUPABASE_PROJECT_ID: ${{ secrets.PRODUCTION_PROJECT_ID }}
 
     steps:
+      - name: Refuse production deploy from non-main refs
+        if: github.ref != 'refs/heads/main'
+        env:
+          CURRENT_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          echo "::error::Production Supabase deploy runs only from refs/heads/main. Refusing ref: ${CURRENT_REF}"
+          exit 1
+
       - uses: actions/checkout@v4
+        if: github.ref == 'refs/heads/main'
 
       - name: Check required secrets
+        if: github.ref == 'refs/heads/main'
         run: |
           missing=0
           for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID; do
@@ -52,10 +68,12 @@ jobs:
           fi
 
       - uses: supabase/setup-cli@v1
+        if: github.ref == 'refs/heads/main'
         with:
           version: latest
 
       - name: Push migrations
+        if: github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
           ENCODED_PASSWORD=$(python3 -c "import urllib.parse, os; print(urllib.parse.quote(os.environ['SUPABASE_DB_PASSWORD'], safe=''))")
@@ -69,9 +87,11 @@ jobs:
           supabase db push --db-url "$DB_URL" --yes
 
       - name: Deploy edge functions
+        if: github.ref == 'refs/heads/main'
         run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_ID" --yes
 
       - name: Schedule report alerts and checklist reminder cron
+        if: github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -85,75 +105,6 @@ jobs:
           KEYS_JSON=$(curl -fsS \
             -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
             "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_ID}/api-keys?reveal=true")
-          SERVICE_ROLE=$(python3 -c "
-import json, sys
-keys = json.load(sys.stdin)
-def is_service_role(k):
-    name = str(k.get('name') or '').lower()
-    kid = str(k.get('id') or '').lower()
-    template = k.get('secret_jwt_template') or {}
-    role = str(template.get('role') or '').lower() if isinstance(template, dict) else ''
-    return (
-        name in ('service_role', 'service_role key')
-        or kid == 'service_role'
-        or role == 'service_role'
-        or (k.get('type') == 'secret' and 'service' in name)
-    )
-print(next((k.get('api_key') or '' for k in keys if is_service_role(k) and k.get('api_key')), ''))
-" <<<"$KEYS_JSON")
-          if [ -z "$SERVICE_ROLE" ]; then
-            echo "::error::Could not read the production service role key from the Supabase API."
-            exit 1
-          fi
           FUNCTIONS_BASE="https://${SUPABASE_PROJECT_ID}.supabase.co/functions/v1"
-          export FUNCTIONS_BASE SERVICE_ROLE
-          python3 - "$DB_URL" <<'PY'
-          import os, subprocess, sys
-          db_url = sys.argv[1]
-          base = os.environ["FUNCTIONS_BASE"]
-          service_role = os.environ["SERVICE_ROLE"]
-          sql = """
-          insert into public.report_alert_runtime (id, functions_base_url, service_role_key, updated_at)
-          values (1, :'functions_base', :'service_role', now())
-          on conflict (id) do update
-            set functions_base_url = excluded.functions_base_url,
-                service_role_key = excluded.service_role_key,
-                updated_at = now();
-
-          do $cron$
-          declare
-            jid integer;
-          begin
-            for jid in select jobid from cron.job where jobname = 'sanctuary-report-alerts'
-            loop
-              perform cron.unschedule(jid);
-            end loop;
-          end
-          $cron$;
-
-          select cron.schedule(
-            'sanctuary-report-alerts',
-            '*/5 * * * *',
-            $cmd$
-            select net.http_post(
-              url := (select rtrim(functions_base_url, '/') || '/report-alerts' from public.report_alert_runtime where id = 1),
-              headers := jsonb_build_object(
-                'Content-Type', 'application/json',
-                'Authorization', 'Bearer ' || (select service_role_key from public.report_alert_runtime where id = 1)
-              ),
-              body := '{"mode":"dispatch"}'::jsonb
-            );
-            $cmd$
-          );
-          """
-          subprocess.run(
-            [
-              "psql", db_url, "-v", "ON_ERROR_STOP=1",
-              "-v", f"functions_base={base}",
-              "-v", f"service_role={service_role}",
-              "-c", sql,
-            ],
-            check=True,
-          )
-          PY
-          echo "Scheduled report-alerts cron. Existing checklist-reminders jobs are left unchanged."
+          export DB_URL KEYS_JSON FUNCTIONS_BASE
+          python3 scripts/schedule-report-alerts-cron.py
