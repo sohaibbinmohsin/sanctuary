@@ -30,6 +30,11 @@ function audioKey(value: unknown): string | null {
   return key && LOSS_AUDIO_KEY.test(key) ? key : null
 }
 
+function asCoordinate(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null
+  return value
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -81,8 +86,13 @@ Deno.serve(async (req) => {
 
     const locationArea = trimOrNull(body.locationArea)
     const city = trimOrNull(body.city)
+    const locationLandmark = trimOrNull(body.locationLandmark)
+    const placeText = trimOrNull(body.placeText)
+    const latitude = asCoordinate(body.latitude)
+    const longitude = asCoordinate(body.longitude)
+    const hasCoords = latitude != null && longitude != null
     const placeAudioKey = audioKey(body.placeAudioKey)
-    if (!locationArea && !placeAudioKey) {
+    if (!locationArea && !locationLandmark && !placeText && !hasCoords && !placeAudioKey) {
       return json({ error: 'Please type or record where the animal was found.' }, 400)
     }
 
@@ -121,6 +131,12 @@ Deno.serve(async (req) => {
     if (!reporterPhone || reporterPhone.replace(/\D/g, '').length < 10 || !reporterName || cnicDigits.length !== 13) {
       return json({ error: 'Valid phone, name, and 13-digit CNIC are required.' }, 400)
     }
+    if (body.shareAcknowledged !== true) {
+      return json(
+        { error: 'Please acknowledge that these details may be shared with vets and researchers.' },
+        400,
+      )
+    }
 
     let reportNumber = `LOSS-R${Math.floor(1000 + Math.random() * 9000)}`
     try {
@@ -140,7 +156,11 @@ Deno.serve(async (req) => {
       id: reportId,
       report_number: reportNumber,
       city: city || 'Unspecified',
-      location_area: locationArea || 'Shared by voice',
+      location_area: locationArea || placeText || (hasCoords ? 'Current location' : 'Shared by voice'),
+      location_landmark: locationLandmark,
+      latitude: hasCoords ? latitude : null,
+      longitude: hasCoords ? longitude : null,
+      place_text: placeText,
       found_at: foundAt,
       place_audio_key: placeAudioKey,
       when_audio_key: whenAudioKey,
@@ -155,6 +175,7 @@ Deno.serve(async (req) => {
       reporter_name: reporterName,
       reporter_phone: reporterPhone,
       reporter_cnic: formattedCnic,
+      share_acknowledged: true,
       created_at: now,
     })
 

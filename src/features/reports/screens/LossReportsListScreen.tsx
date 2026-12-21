@@ -51,7 +51,9 @@ export function LossReportsListScreen() {
             <Link to={`/reports/loss/${report.id}`} className="loss-staff-list__item">
               <strong>{report.report_number}</strong>
               <span>
-                {[report.location_area, report.city].filter(Boolean).join(', ') || 'Place not typed'}
+                {[report.location_area, report.location_landmark, report.city].filter(Boolean).join(', ') ||
+                  report.place_text ||
+                  'Place not typed'}
               </span>
               <span>{new Date(report.created_at).toLocaleString()}</span>
             </Link>

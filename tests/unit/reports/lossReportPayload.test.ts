@@ -22,6 +22,7 @@ function validPayload(overrides: Record<string, unknown> = {}) {
     reporterName: 'Amina Khan',
     reporterPhone: '0300 1234567',
     reporterCnic: '42101-1234567-1',
+    shareAcknowledged: true,
     media: [{ key: 'public/loss/11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222.jpg', kind: 'photo' }],
     ...overrides,
   }
@@ -56,6 +57,22 @@ describe('validateLossReportPayload', () => {
       valid: false,
       error: 'Please add at least one photo or video.',
     })
+  })
+
+  it('keeps landmark and coordinates when they are provided', () => {
+    const result = validateLossReportPayload(
+      validPayload({
+        locationLandmark: 'Opposite the bakery',
+        latitude: 24.8138,
+        longitude: 67.03,
+      }),
+    )
+    expect(result.valid).toBe(true)
+    if (result.valid) {
+      expect(result.data.locationLandmark).toBe('Opposite the bakery')
+      expect(result.data.latitude).toBe(24.8138)
+      expect(result.data.longitude).toBe(67.03)
+    }
   })
 
   it('accepts a typed or audio answer for place and when', () => {
@@ -101,6 +118,13 @@ describe('validateLossReportPayload', () => {
         }),
       ).valid,
     ).toBe(true)
+  })
+
+  it('requires acknowledgement that details may be shared with vets and researchers', () => {
+    expect(validateLossReportPayload(validPayload({ shareAcknowledged: false }))).toEqual({
+      valid: false,
+      error: 'Please acknowledge that these details may be shared with vets and researchers.',
+    })
   })
 
   it('keeps reporter contact required and formatted', () => {

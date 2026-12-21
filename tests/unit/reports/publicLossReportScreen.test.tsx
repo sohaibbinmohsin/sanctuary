@@ -23,9 +23,16 @@ describe('PublicLossReportScreen', () => {
     renderForm()
     expect(screen.getByRole('heading', { name: /we're sorry for your loss/i })).toBeInTheDocument()
     expect(screen.getByText(/if an animal has died/i)).toBeInTheDocument()
-    expect(screen.getByText(/your notes stay private/i)).toBeInTheDocument()
+    expect(screen.queryByText(/your notes stay private/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/will not publish/i)).toBeInTheDocument()
     expect(screen.queryByText(/any animal is welcome/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/only cats/i)).not.toBeInTheDocument()
+  })
+
+  it('links to the privacy and terms pages', () => {
+    renderForm()
+    expect(screen.getByRole('link', { name: /privacy/i })).toHaveAttribute('href', '/privacy')
+    expect(screen.getByRole('link', { name: /terms/i })).toHaveAttribute('href', '/terms')
   })
 
   it('lets people add photos or videos and requires at least one media file', () => {
@@ -46,11 +53,21 @@ describe('PublicLossReportScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))
 
     expect(screen.getByLabelText(/where was the animal found/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /use current location/i })).toBeInTheDocument()
+    expect(screen.getByLabelText(/city/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/area or neighborhood/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/landmark or street/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/when was the animal found/i)).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /record/i }).length).toBeGreaterThanOrEqual(2)
 
     fireEvent.change(screen.getByLabelText(/where was the animal found/i), {
       target: { value: 'Near the park gate' },
+    })
+    fireEvent.change(screen.getByLabelText(/area or neighborhood/i), {
+      target: { value: 'Clifton' },
+    })
+    fireEvent.change(screen.getByLabelText(/landmark or street/i), {
+      target: { value: 'Opposite the bakery' },
     })
     fireEvent.change(screen.getByLabelText(/when was the animal found/i), {
       target: { value: '2026-12-20T09:30' },
@@ -78,6 +95,9 @@ describe('PublicLossReportScreen', () => {
     fireEvent.change(screen.getByLabelText(/where was the animal found/i), {
       target: { value: 'Near the park gate' },
     })
+    fireEvent.change(screen.getByLabelText(/area or neighborhood/i), {
+      target: { value: 'Clifton' },
+    })
     fireEvent.change(screen.getByLabelText(/when was the animal found/i), {
       target: { value: '2026-12-20T09:30' },
     })
@@ -97,9 +117,57 @@ describe('PublicLossReportScreen', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))
 
+    const acknowledgement = screen.getByRole('checkbox', {
+      name: /share these details with vets and researchers/i,
+    })
+    expect(acknowledgement).toBeInTheDocument()
+    expect(acknowledgement).not.toBeChecked()
+    expect(screen.getAllByText(/will not publish/i).length).toBeGreaterThan(0)
+
     const submit = screen.getByRole('button', { name: /^submit$/i })
     expect(submit).toBeInTheDocument()
     expect(submit.querySelector('svg')).not.toBeNull()
     expect(screen.queryByRole('button', { name: /send privately/i })).not.toBeInTheDocument()
+  })
+
+  it('requires the sharing acknowledgement before submit', () => {
+    renderForm()
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
+    const photo = new File(['img'], 'found.jpg', { type: 'image/jpeg' })
+    fireEvent.change(fileInput, { target: { files: [photo] } })
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }))
+
+    fireEvent.change(screen.getByLabelText(/where was the animal found/i), {
+      target: { value: 'Near the park gate' },
+    })
+    fireEvent.change(screen.getByLabelText(/area or neighborhood/i), {
+      target: { value: 'Clifton' },
+    })
+    fireEvent.change(screen.getByLabelText(/when was the animal found/i), {
+      target: { value: '2026-12-20T09:30' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }))
+
+    fireEvent.change(screen.getByLabelText(/what did the animal eat/i), {
+      target: { value: 'Homemade rice' },
+    })
+    fireEvent.change(screen.getByLabelText(/medicine, dewormer, or vaccine/i), {
+      target: { value: 'None recently' },
+    })
+    fireEvent.change(screen.getByLabelText(/new food, treat, water, or litter/i), {
+      target: { value: 'No changes' },
+    })
+    fireEvent.change(screen.getByLabelText(/other animals/i), {
+      target: { value: 'No other animals are sick' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }))
+
+    fireEvent.change(screen.getByLabelText(/your name/i), { target: { value: 'Amina Khan' } })
+    fireEvent.change(screen.getByLabelText(/^phone$/i), { target: { value: '03001234567' } })
+    fireEvent.change(screen.getByLabelText(/^cnic$/i), { target: { value: '4210112345671' } })
+    fireEvent.click(screen.getByRole('button', { name: /^submit$/i }))
+
+    expect(screen.getByText(/please acknowledge/i)).toBeInTheDocument()
+    expect(screen.queryByText('Received')).not.toBeInTheDocument()
   })
 })

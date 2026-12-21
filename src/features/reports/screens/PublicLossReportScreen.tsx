@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Camera, ImageSquare, Lock, Trash, X } from '@phosphor-icons/react'
 import { compressImage, requestPublicLossUpload } from '@/shared/lib/r2/upload'
 import { LossAnswerField, type LossAudioClip } from '@/features/reports/components/public/LossAnswerField'
+import { LossLocationFields } from '@/features/reports/components/public/LossLocationFields'
 import {
   LOSS_REPORT_QUESTIONS,
   extensionForLossFile,
@@ -63,12 +64,18 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
   const [media, setMedia] = useState<LossMediaItem[]>([])
   const [place, setPlace] = useState('')
   const [placeAudio, setPlaceAudio] = useState<LossAudioClip | null>(null)
+  const [city, setCity] = useState('Lahore')
+  const [locationArea, setLocationArea] = useState('')
+  const [locationLandmark, setLocationLandmark] = useState('')
+  const [latitude, setLatitude] = useState<number | null>(null)
+  const [longitude, setLongitude] = useState<number | null>(null)
   const [foundAt, setFoundAt] = useState('')
   const [whenAudio, setWhenAudio] = useState<LossAudioClip | null>(null)
   const [answers, setAnswers] = useState<AnswerState>(EMPTY_ANSWERS)
   const [reporterName, setReporterName] = useState('')
   const [reporterPhone, setReporterPhone] = useState('')
   const [reporterCnic, setReporterCnic] = useState('')
+  const [shareAcknowledged, setShareAcknowledged] = useState(false)
   const [honeypot, setHoneypot] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -120,7 +127,13 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
       return
     }
     if (step === 2) {
-      if (!place.trim() && !placeAudio) {
+      const hasPlace =
+        Boolean(place.trim()) ||
+        Boolean(placeAudio) ||
+        Boolean(locationArea.trim()) ||
+        Boolean(locationLandmark.trim()) ||
+        (latitude != null && longitude != null)
+      if (!hasPlace) {
         setError('Please type or record where the animal was found.')
         return
       }
@@ -150,6 +163,11 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!submitLockRef.current.tryAcquire()) return
+    if (!shareAcknowledged) {
+      submitLockRef.current.release()
+      setError('Please acknowledge that these details may be shared with vets and researchers.')
+      return
+    }
     setSubmitting(true)
     setError(null)
 
@@ -231,8 +249,12 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
 
       const validated = validateLossReportPayload({
         honeypot,
-        city: place.trim() || null,
-        locationArea: place.trim() || null,
+        city: city.trim() || null,
+        locationArea: locationArea.trim() || place.trim() || null,
+        locationLandmark: locationLandmark.trim() || null,
+        latitude,
+        longitude,
+        placeText: place.trim() || null,
         foundAt: foundAt.trim() || null,
         placeAudioKey,
         whenAudioKey,
@@ -240,6 +262,7 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
         reporterName,
         reporterPhone,
         reporterCnic,
+        shareAcknowledged,
         media: uploadedMedia,
       })
       if (!validated.valid) {
@@ -262,6 +285,10 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
             honeypot,
             city: validated.data.city,
             locationArea: validated.data.locationArea,
+            locationLandmark: validated.data.locationLandmark,
+            latitude: validated.data.latitude,
+            longitude: validated.data.longitude,
+            placeText: validated.data.placeText,
             foundAt: validated.data.foundAt,
             placeAudioKey: validated.data.placeAudioKey,
             whenAudioKey: validated.data.whenAudioKey,
@@ -269,6 +296,7 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
             reporterName: validated.data.reporterName,
             reporterPhone: validated.data.reporterPhone,
             reporterCnic: validated.data.reporterCnic,
+            shareAcknowledged: validated.data.shareAcknowledged,
             media: validated.data.media,
           }),
         })
@@ -340,7 +368,13 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
             </h1>
             <p className="public-report__subtitle">
               If an animal has died, you can share what happened here.
-              Your notes stay private and help us care for others.
+              We will not publish your name or phone number.
+              If this helps stop an outbreak, Sanctuary may share these details with vets and researchers.
+            </p>
+            <p className="loss-report__legal">
+              <Link to="/privacy">Privacy</Link>
+              {' · '}
+              <Link to="/terms">Terms</Link>
             </p>
           </div>
 
@@ -424,6 +458,16 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
                   onChange={setPlace}
                   onAudio={setPlaceAudio}
                 />
+                <LossLocationFields
+                  value={{ city, locationArea, locationLandmark, latitude, longitude }}
+                  onChange={(patch) => {
+                    if (patch.city !== undefined) setCity(patch.city)
+                    if (patch.locationArea !== undefined) setLocationArea(patch.locationArea)
+                    if (patch.locationLandmark !== undefined) setLocationLandmark(patch.locationLandmark)
+                    if (patch.latitude !== undefined) setLatitude(patch.latitude)
+                    if (patch.longitude !== undefined) setLongitude(patch.longitude)
+                  }}
+                />
                 <LossAnswerField
                   id="loss-when"
                   label="When was the animal found?"
@@ -498,7 +542,7 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
                   aria-hidden="true"
                 />
                 <p className="loss-report__lead">
-                  If we need to follow up, how can we reach you? These details stay private.
+                  If we need to follow up, how can we reach you? We will not publish your name or phone number.
                 </p>
                 <div className="public-report__field">
                   <label htmlFor="loss-reporter-name" className="public-report__label">
@@ -537,6 +581,23 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
                     required
                   />
                 </div>
+                <label className="public-report__checkbox-label" htmlFor="loss-share-ack">
+                  <input
+                    id="loss-share-ack"
+                    type="checkbox"
+                    checked={shareAcknowledged}
+                    onChange={(e) => setShareAcknowledged(e.target.checked)}
+                  />
+                  <span>
+                    If this helps stop an outbreak, Sanctuary may share these details with vets and
+                    researchers, and will not publish my name or phone number.
+                  </span>
+                </label>
+                <p className="loss-report__legal">
+                  <Link to="/privacy">Privacy</Link>
+                  {' · '}
+                  <Link to="/terms">Terms</Link>
+                </p>
                 {error ? <p className="public-report__error">{error}</p> : null}
                 <div className="public-report__actions public-report__actions--split">
                   <button type="button" className="public-report__btn public-report__btn--secondary" onClick={() => setStep(3)}>

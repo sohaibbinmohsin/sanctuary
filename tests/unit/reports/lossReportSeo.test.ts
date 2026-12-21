@@ -35,6 +35,11 @@ describe('loss report indexing', () => {
     expect(seoMeta).toContain('/og-loss.jpg')
     expect(seoMeta).toContain('/og-report.jpg')
     expect(LOSS_REPORT_SEO.ogImage).toBe('/og-loss.jpg')
+
+    const generator = fs.readFileSync(path.resolve(process.cwd(), 'scripts/generate-og-loss.mjs'), 'utf8')
+    expect(generator).toContain('Animal welfare network')
+    expect(generator).not.toContain('A free software by The Mohsin Project')
+    expect(generator).not.toContain('border-bottom')
   })
 })
 

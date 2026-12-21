@@ -19,6 +19,10 @@ create table if not exists public.loss_reports (
   report_number text not null unique,
   city text,
   location_area text,
+  location_landmark text,
+  latitude double precision,
+  longitude double precision,
+  place_text text,
   found_at timestamptz,
   place_audio_key text,
   when_audio_key text,
@@ -33,6 +37,7 @@ create table if not exists public.loss_reports (
   reporter_name text not null,
   reporter_phone text not null,
   reporter_cnic text not null,
+  share_acknowledged boolean not null default false,
   created_at timestamptz not null default now()
 );
 

@@ -1,15 +1,37 @@
 .loss-report__lead,
 .loss-report__hint,
 .loss-report__audio-help,
-.loss-report__received-place {
+.loss-report__received-place,
+.loss-report__legal {
   margin: 0;
   color: var(--color-muted, #577364);
   font-size: var(--text-sm, 0.875rem);
   line-height: 1.45;
 }
 
+.loss-report__legal a {
+  color: var(--color-forest, #2f5d3a);
+}
+
 .loss-report__answer {
   margin-bottom: var(--space-4, 1rem);
+}
+
+.loss-report__location {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin: 0 0 var(--space-4, 1rem);
+}
+
+.loss-report__location .public-report__loc-choice-btn {
+  width: 100%;
+}
+
+.loss-report__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
 .loss-report__audio-row {

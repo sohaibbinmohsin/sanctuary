@@ -18,7 +18,6 @@ const dmSans500 = getFontBase64('dm-sans/files/dm-sans-latin-500-normal.woff2')
 const dmSans600 = getFontBase64('dm-sans/files/dm-sans-latin-600-normal.woff2')
 
 const sanctuaryLogoSvg = readFileSync(join(root, 'public/sanctuary-logo.svg'), 'utf8')
-const mohsinLogoSvg = readFileSync(join(root, 'public/mohsin-project-logo-white.svg'), 'utf8')
 
 const html = `<!doctype html>
 <html lang="en">
@@ -73,15 +72,14 @@ body {
 
 .top-bar {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
-  padding-bottom: 1.8rem;
-  border-bottom: 1px solid rgba(212, 229, 208, 0.18);
 }
 
 .brand-lockup { display: flex; align-items: center; gap: 0.9rem; }
-.brand-logo { width: 44px; height: 44px; border-radius: 50%; overflow: hidden; }
+.brand-logo { width: 52px; height: 52px; border-radius: 50%; overflow: hidden; flex-shrink: 0; }
 .brand-logo svg { width: 100%; height: 100%; display: block; }
+.brand-text { display: flex; flex-direction: column; gap: 0.18rem; }
 .brand-name {
   font-family: 'Outfit', sans-serif;
   font-weight: 700;
@@ -90,20 +88,13 @@ body {
   letter-spacing: -0.03em;
   line-height: 1;
 }
-
-.credit {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  font-size: 0.92rem;
+.brand-subheading {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.95rem;
   font-weight: 500;
   color: #d4e5d0;
-  background: rgba(255, 255, 255, 0.07);
-  padding: 0.45rem 0.95rem;
-  border-radius: 999px;
-  border: 1px solid rgba(212, 229, 208, 0.22);
+  letter-spacing: 0.01em;
 }
-.credit svg { height: 15px; width: auto; }
 
 .main {
   flex: 1;
@@ -139,11 +130,10 @@ body {
     <div class="top-bar">
       <div class="brand-lockup">
         <div class="brand-logo">${sanctuaryLogoSvg}</div>
-        <div class="brand-name">Sanctuary</div>
-      </div>
-      <div class="credit">
-        <span>A free software by The Mohsin Project</span>
-        ${mohsinLogoSvg}
+        <div class="brand-text">
+          <div class="brand-name">Sanctuary</div>
+          <div class="brand-subheading">Animal welfare network</div>
+        </div>
       </div>
     </div>
     <div class="main">

@@ -77,7 +77,14 @@ export function LossReportDetailScreen() {
       <div className="loss-staff-detail">
         <section className="loss-staff-detail__block">
           <h2>Place and time</h2>
-          <p>{report.location_area || 'Place shared by voice'}</p>
+          <p>{[report.location_area, report.city].filter(Boolean).join(', ') || 'Place shared by voice'}</p>
+          {report.location_landmark ? <p>{report.location_landmark}</p> : null}
+          {report.place_text ? <p>{report.place_text}</p> : null}
+          {report.latitude != null && report.longitude != null ? (
+            <p>
+              {report.latitude.toFixed(5)}, {report.longitude.toFixed(5)}
+            </p>
+          ) : null}
           <p>{report.found_at ? new Date(report.found_at).toLocaleString() : 'Time shared by voice'}</p>
           {report.place_audio_key ? <audio controls src={mediaUrl(report.place_audio_key)} /> : null}
           {report.when_audio_key ? <audio controls src={mediaUrl(report.when_audio_key)} /> : null}
@@ -124,6 +131,11 @@ export function LossReportDetailScreen() {
           <p>{report.reporter_name}</p>
           <p>{report.reporter_phone}</p>
           <p>{report.reporter_cnic}</p>
+          <p>
+            {report.share_acknowledged
+              ? 'Acknowledged sharing with vets and researchers if this helps stop an outbreak.'
+              : 'Sharing acknowledgement was not recorded.'}
+          </p>
         </section>
       </div>
     </section>

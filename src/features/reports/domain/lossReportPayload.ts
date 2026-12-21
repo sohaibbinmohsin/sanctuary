@@ -37,6 +37,10 @@ export type LossReportPayloadInput = {
   honeypot?: string
   city?: string | null
   locationArea?: string | null
+  locationLandmark?: string | null
+  latitude?: number | null
+  longitude?: number | null
+  placeText?: string | null
   foundAt?: string | null
   placeAudioKey?: string | null
   whenAudioKey?: string | null
@@ -44,6 +48,7 @@ export type LossReportPayloadInput = {
   reporterName?: string | null
   reporterPhone?: string | null
   reporterCnic?: string | null
+  shareAcknowledged?: boolean | null
   media?: LossMediaInput[]
 }
 
@@ -60,6 +65,10 @@ export type ValidatedLossMedia = {
 export type ValidatedLossReportPayload = {
   city: string
   locationArea: string
+  locationLandmark: string | null
+  latitude: number | null
+  longitude: number | null
+  placeText: string | null
   foundAt: string | null
   placeAudioKey: string | null
   whenAudioKey: string | null
@@ -67,6 +76,7 @@ export type ValidatedLossReportPayload = {
   reporterName: string
   reporterPhone: string
   reporterCnic: string
+  shareAcknowledged: true
   media: ValidatedLossMedia[]
 }
 
@@ -82,6 +92,11 @@ function trimOrNull(value?: string | null): string | null {
 
 function isLossAudioKey(value?: string | null): boolean {
   return Boolean(value && LOSS_AUDIO_KEY.test(value.trim()))
+}
+
+function asCoordinate(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null
+  return value
 }
 
 function mediaKindFromKey(key: string, kind?: string | null): 'photo' | 'video' {
@@ -115,10 +130,15 @@ export function validateLossReportPayload(
 
   const locationArea = trimOrNull(input.locationArea)
   const city = trimOrNull(input.city)
+  const locationLandmark = trimOrNull(input.locationLandmark)
+  const placeText = trimOrNull(input.placeText)
+  const latitude = asCoordinate(input.latitude)
+  const longitude = asCoordinate(input.longitude)
+  const hasCoords = latitude != null && longitude != null
   const placeAudioKey = isLossAudioKey(input.placeAudioKey)
     ? input.placeAudioKey!.trim()
     : null
-  if (!locationArea && !placeAudioKey) {
+  if (!locationArea && !locationLandmark && !placeText && !hasCoords && !placeAudioKey) {
     return { valid: false, error: 'Please type or record where the animal was found.' }
   }
 
@@ -153,12 +173,22 @@ export function validateLossReportPayload(
   if (reporterCnicDigits.length !== 13) {
     return { valid: false, error: 'Valid 13-digit CNIC is required.' }
   }
+  if (input.shareAcknowledged !== true) {
+    return {
+      valid: false,
+      error: 'Please acknowledge that these details may be shared with vets and researchers.',
+    }
+  }
 
   return {
     valid: true,
     data: {
       city: city || 'Unspecified',
-      locationArea: locationArea || 'Shared by voice',
+      locationArea: locationArea || placeText || (hasCoords ? 'Current location' : 'Shared by voice'),
+      locationLandmark,
+      latitude: hasCoords ? latitude : null,
+      longitude: hasCoords ? longitude : null,
+      placeText,
       foundAt: foundAtRaw,
       placeAudioKey,
       whenAudioKey,
@@ -166,6 +196,7 @@ export function validateLossReportPayload(
       reporterName,
       reporterPhone,
       reporterCnic: `${reporterCnicDigits.slice(0, 5)}-${reporterCnicDigits.slice(5, 12)}-${reporterCnicDigits.slice(12)}`,
+      shareAcknowledged: true,
       media,
     },
   }

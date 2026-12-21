@@ -67,7 +67,7 @@ export function PublicLossReportReceivedScreen() {
               <p className="public-report__subtitle">
                 Thank you for telling us. We have received your note
                 {reportNumber ? ` as ${reportNumber}` : ''}. Contact details and voice notes
-                stay private with staff.
+                stay with staff. We will not publish your name or phone number.
               </p>
               {view?.locationArea ? (
                 <p className="loss-report__received-place">Place shared: {view.locationArea}</p>

@@ -11,6 +11,10 @@ export type LossReport = {
   report_number: string
   city: string | null
   location_area: string | null
+  location_landmark: string | null
+  latitude: number | null
+  longitude: number | null
+  place_text: string | null
   found_at: string | null
   place_audio_key: string | null
   when_audio_key: string | null
@@ -25,6 +29,7 @@ export type LossReport = {
   reporter_name: string | null
   reporter_phone: string | null
   reporter_cnic: string | null
+  share_acknowledged: boolean
   created_at: string
   media: LossReportMedia[]
 }
@@ -51,6 +56,10 @@ function asReport(row: Record<string, unknown>, media: LossReportMedia[]): LossR
     report_number: String(row.report_number ?? ''),
     city: (row.city as string | null) ?? null,
     location_area: (row.location_area as string | null) ?? null,
+    location_landmark: (row.location_landmark as string | null) ?? null,
+    latitude: typeof row.latitude === 'number' ? row.latitude : null,
+    longitude: typeof row.longitude === 'number' ? row.longitude : null,
+    place_text: (row.place_text as string | null) ?? null,
     found_at: (row.found_at as string | null) ?? null,
     place_audio_key: (row.place_audio_key as string | null) ?? null,
     when_audio_key: (row.when_audio_key as string | null) ?? null,
@@ -65,6 +74,7 @@ function asReport(row: Record<string, unknown>, media: LossReportMedia[]): LossR
     reporter_name: (row.reporter_name as string | null) ?? null,
     reporter_phone: (row.reporter_phone as string | null) ?? null,
     reporter_cnic: (row.reporter_cnic as string | null) ?? null,
+    share_acknowledged: row.share_acknowledged === true,
     created_at: String(row.created_at ?? ''),
     media,
   }
