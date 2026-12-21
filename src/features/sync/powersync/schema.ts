@@ -202,6 +202,7 @@ const rescue_reports = new Table(
     animal_id: column.text,
     legal_notes: column.text,
     dismissal_reason: column.text,
+    reporter_resumed_at: column.text,
     stage_logged_at: column.text,
     stage_accepted_at: column.text,
     stage_dispatched_at: column.text,

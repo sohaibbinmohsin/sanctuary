@@ -6,6 +6,10 @@
 # - Skip `supabase link` (CLI SchemaError on API key inserted_at).
 # - Use Supavisor session-mode pooler (IPv4). Direct db.* hosts are IPv6-only and
 #   GitHub Actions cannot connect (ECONNREFUSED / network unreachable).
+# - Push deploys run only on main. A workflow_dispatch from any other ref is refused
+#   before checkout, migrations, or function deploy.
+# - Keep every line of a `run:` block indented. Unindented Python breaks the YAML,
+#   and GitHub then records a failed run even on a pull-request branch.
 
 name: Deploy Supabase (production)
 
@@ -16,6 +20,7 @@ on:
       - 'supabase/migrations/**'
       - 'supabase/functions/**'
       - 'supabase/config.toml'
+      - 'scripts/schedule-report-alerts-cron.py'
       - '.github/workflows/supabase-production.yml'
   workflow_dispatch:
 
@@ -28,9 +33,20 @@ jobs:
       SUPABASE_PROJECT_ID: ${{ secrets.PRODUCTION_PROJECT_ID }}
 
     steps:
+      - name: Refuse production deploy from non-main refs
+        if: github.ref != 'refs/heads/main'
+        env:
+          CURRENT_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          echo "::error::Production Supabase deploy runs only from refs/heads/main. Refusing ref: ${CURRENT_REF}"
+          exit 1
+
       - uses: actions/checkout@v4
+        if: github.ref == 'refs/heads/main'
 
       - name: Check required secrets
+        if: github.ref == 'refs/heads/main'
         run: |
           missing=0
           for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID; do
@@ -54,10 +70,12 @@ jobs:
       # Pin a fixed CLI so this job does not resolve `latest` through the
       # GitHub API. That lookup failed with "rate limit exceeded".
       - uses: supabase/setup-cli@v1
+        if: github.ref == 'refs/heads/main'
         with:
           version: 3.7.0
 
       - name: Push migrations
+        if: github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
           ENCODED_PASSWORD=$(python3 -c "import urllib.parse, os; print(urllib.parse.quote(os.environ['SUPABASE_DB_PASSWORD'], safe=''))")
@@ -71,4 +89,24 @@ jobs:
           supabase db push --db-url "$DB_URL" --yes
 
       - name: Deploy edge functions
+        if: github.ref == 'refs/heads/main'
         run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_ID" --yes
+
+      - name: Schedule report alerts and checklist reminder cron
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+          ENCODED_PASSWORD=$(python3 -c "import urllib.parse, os; print(urllib.parse.quote(os.environ['SUPABASE_DB_PASSWORD'], safe=''))")
+          REGION=$(curl -fsS \
+            -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_ID}" \
+            | python3 -c "import sys, json; print(json.load(sys.stdin)['region'])")
+          DB_URL="postgresql://postgres.${SUPABASE_PROJECT_ID}:${ENCODED_PASSWORD}@aws-0-${REGION}.pooler.supabase.com:5432/postgres"
+          KEYS_JSON=$(curl -fsS \
+            -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_ID}/api-keys?reveal=true")
+          FUNCTIONS_BASE="https://${SUPABASE_PROJECT_ID}.supabase.co/functions/v1"
+          export DB_URL KEYS_JSON FUNCTIONS_BASE
+          python3 scripts/schedule-report-alerts-cron.py

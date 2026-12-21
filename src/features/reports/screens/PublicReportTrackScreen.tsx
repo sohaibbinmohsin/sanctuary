@@ -68,6 +68,7 @@ function getStatusBadgeText(status?: string | null, isCruelty = false, isUrdu = 
     if (s === 'attended') return isUrdu ? 'مقام پر آمد' : 'Attended'
     if (s === 'resolved' || s === 'completed') return isUrdu ? 'حل شدہ' : 'Resolved'
   }
+  if (s === 'cancelled') return isUrdu ? 'مسترد' : 'Rejected'
   return status.charAt(0).toUpperCase() + status.slice(1)
 }
 
@@ -129,6 +130,8 @@ export function PublicReportTrackScreen() {
   const [loading, setLoading] = useState(true)
   const [copied, setCopied] = useState(false)
   const [lightboxPhotoUrl, setLightboxPhotoUrl] = useState<string | null>(null)
+  const [resuming, setResuming] = useState(false)
+  const [resumeError, setResumeError] = useState<string | null>(null)
   const loadedKeyRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -374,6 +377,91 @@ export function PublicReportTrackScreen() {
     }
   }, [db, reportNumber])
 
+  async function handleResumeCase() {
+    if (!reportNumber || resuming) return
+    setResuming(true)
+    setResumeError(null)
+    try {
+      const now = new Date().toISOString()
+      let resumed = false
+
+      if (typeof supabase?.rpc === 'function') {
+        const { data, error } = await supabase.rpc('resume_public_report', {
+          p_report_number: reportNumber,
+        })
+        if (!error && data && (data as { resumed?: boolean }).resumed === true) {
+          resumed = true
+        }
+      }
+
+      if (!resumed && db && report?.id && typeof db.execute === 'function') {
+        try {
+          const result = await db.execute(
+            `UPDATE rescue_reports SET status = 'logged', reporter_resumed_at = ?, updated_at = ? WHERE id = ? AND status = 'cancelled'`,
+            [now, now, report.id],
+          )
+          const rowsAffected =
+            result && typeof result === 'object' && 'rowsAffected' in result
+              ? Number((result as { rowsAffected?: number }).rowsAffected)
+              : 0
+          if (rowsAffected > 0) resumed = true
+        } catch {
+          // Fall through to the local cache
+        }
+      }
+
+      try {
+        const raw = localStorage.getItem('sanctuary_public_reports_v1')
+        if (raw) {
+          const parsed = JSON.parse(raw)
+          const applyResume = (item: Record<string, unknown> | null) => {
+            if (!item || typeof item !== 'object') return false
+            const number = String(item.report_number || item.reportNumber || '')
+            if (number.toUpperCase() !== String(report?.report_number || reportNumber).toUpperCase()) {
+              return false
+            }
+            if (String(item.status || '').toLowerCase() !== 'cancelled') return false
+            item.status = 'logged'
+            item.reporter_resumed_at = now
+            item.updated_at = now
+            return true
+          }
+          if (Array.isArray(parsed)) {
+            let changed = false
+            for (const item of parsed) {
+              if (applyResume(item)) changed = true
+            }
+            if (changed) {
+              localStorage.setItem('sanctuary_public_reports_v1', JSON.stringify(parsed))
+              resumed = true
+            }
+          } else if (parsed && typeof parsed === 'object') {
+            let changed = false
+            for (const item of Object.values(parsed) as Record<string, unknown>[]) {
+              if (applyResume(item)) changed = true
+            }
+            if (changed) {
+              localStorage.setItem('sanctuary_public_reports_v1', JSON.stringify(parsed))
+              resumed = true
+            }
+          }
+        }
+      } catch {
+        // Ignore local cache errors
+      }
+
+      if (!resumed) {
+        throw new Error(t.caseResumeError)
+      }
+      loadedKeyRef.current = null
+      setReport((prev) => (prev ? { ...prev, status: 'logged', reporter_resumed_at: now } : prev))
+    } catch (err) {
+      setResumeError(err instanceof Error ? err.message : t.caseResumeError)
+    } finally {
+      setResuming(false)
+    }
+  }
+
   async function handleCopyLink() {
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -500,6 +588,7 @@ export function PublicReportTrackScreen() {
   const pipelineStages = isCruelty ? CRUELTY_PIPELINE_STAGES : EMERGENCY_PIPELINE_STAGES
 
   const normalizedStatus = (report.status || 'logged').toLowerCase()
+  const isRejected = normalizedStatus === 'cancelled'
   const isResolved =
     normalizedStatus === 'resolved' ||
     normalizedStatus === 'completed' ||
@@ -517,7 +606,8 @@ export function PublicReportTrackScreen() {
 
   const caseNumber = extractCaseNumber(report.report_number || reportNumber)
   const notice = getTrackingNotice(report)
-  const partner = resolveRescuingPartner(report)
+  const partner =
+    normalizedStatus === 'logged' ? null : resolveRescuingPartner(report)
 
   let noticeHeadline = notice.headline
   let noticeBody = notice.body
@@ -666,6 +756,32 @@ export function PublicReportTrackScreen() {
                 </ol>
               </div>
 
+              {isRejected ? (
+                <div className="public-track__notice public-track__notice--extended">
+                  <div className="public-track__notice-header">
+                    <X size={18} weight="bold" className="public-track__notice-header-icon" aria-hidden />
+                    <h2 className="public-track__notice-title">{t.caseRejectedTitle}</h2>
+                  </div>
+                  <p className="public-track__notice-body">
+                    {report.dismissal_reason ? t.caseRejectedBody : t.caseRejectedBodyNoReason}
+                  </p>
+                  {report.dismissal_reason ? (
+                    <p className="public-track__notice-subtext">
+                      <strong>{t.caseRejectedReasonLabel}: </strong>
+                      {report.dismissal_reason}
+                    </p>
+                  ) : null}
+                  {resumeError ? <p className="public-track__notice-subtext">{resumeError}</p> : null}
+                  <button
+                    type="button"
+                    className="public-track__btn public-track__btn--primary"
+                    disabled={resuming}
+                    onClick={() => void handleResumeCase()}
+                  >
+                    {resuming ? t.caseResumeBusy : t.caseResumeBtn}
+                  </button>
+                </div>
+              ) : (
               <div className={`public-track__notice public-track__notice--${notice.type}`}>
                 <div className="public-track__notice-header">
                   {notice.type === 'resolved' ? (
@@ -692,6 +808,7 @@ export function PublicReportTrackScreen() {
                   </div>
                 )}
               </div>
+              )}
 
               {partner ? (
                 <div className="public-track__rescuer-section">

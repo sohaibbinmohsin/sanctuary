@@ -1278,7 +1278,8 @@ export function SettingsScreen() {
         <div className="section-copy">
           <p className="section-label">Checklist reminders</p>
           <p className="muted" style={{ margin: 0 }}>
-            Choose whether this device gets evening and morning nudges. You can
+            Choose whether this device gets evening and morning checklist nudges,
+            plus new-report and pending-case alerts for admin and staff. You can
             change this anytime.
           </p>
         </div>

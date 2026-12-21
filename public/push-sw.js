@@ -1,5 +1,6 @@
-/* Checklist Web Push handlers for VitePWA generateSW (imported via workbox.importScripts).
- * Handles `push` display and `notificationclick` → open/focus /checklist.
+/* Web Push handlers for VitePWA generateSW (imported via workbox.importScripts).
+ * Handles `push` display and `notificationclick` → open/focus the payload URL
+ * (checklist reminders default to /checklist; report alerts use /reports).
  */
 /* eslint-disable no-undef */
 

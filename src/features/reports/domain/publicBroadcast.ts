@@ -53,6 +53,7 @@ export function openPublicReportToRescueReport(
     animal_id: null,
     legal_notes: null,
     dismissal_reason: null,
+    reporter_resumed_at: null,
     location_area: item.location_area,
     location_landmark: item.location_landmark,
     city: item.city,
@@ -123,6 +124,7 @@ export async function acceptPublicReport(
 export async function declinePublicReport(
   reportId: string,
   orgId: string,
+  reason?: string | null,
 ): Promise<{ declined: boolean }> {
   if (typeof supabase?.rpc !== 'function') {
     return { declined: false }
@@ -130,6 +132,7 @@ export async function declinePublicReport(
   const { data, error } = await supabase.rpc('decline_public_report', {
     p_report_id: reportId,
     p_org_id: orgId,
+    p_reason: reason ?? null,
   })
   if (error) throw new Error(error.message)
   return (data ?? { declined: true }) as { declined: boolean }
