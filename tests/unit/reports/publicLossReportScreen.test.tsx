@@ -30,7 +30,11 @@ describe('PublicLossReportScreen', () => {
     expect(screen.getByRole('heading', { name: /we're sorry for your loss/i })).toBeInTheDocument()
     expect(screen.getByText(/if an animal has died/i)).toBeInTheDocument()
     expect(screen.queryByText(/your notes stay private/i)).not.toBeInTheDocument()
-    expect(screen.getByText(/will not publish/i)).toBeInTheDocument()
+    const subtitle = screen.getByText(/if an animal has died/i).textContent ?? ''
+    expect(subtitle.indexOf('If this helps stop an outbreak')).toBeGreaterThan(-1)
+    expect(subtitle.indexOf('We will not publish your name or phone number.')).toBeGreaterThan(
+      subtitle.indexOf('If this helps stop an outbreak'),
+    )
     expect(screen.queryByText(/any animal is welcome/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/only cats/i)).not.toBeInTheDocument()
   })
@@ -155,11 +159,11 @@ describe('PublicLossReportScreen', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))
 
-    const acknowledgement = screen.getByRole('checkbox', {
-      name: /share these details with vets and researchers/i,
-    })
-    expect(acknowledgement).toBeInTheDocument()
-    expect(acknowledgement).not.toBeChecked()
+    expect(
+      screen.queryByRole('checkbox', {
+        name: /share these details with vets and researchers/i,
+      }),
+    ).not.toBeInTheDocument()
     expect(screen.getAllByText(/will not publish/i).length).toBeGreaterThan(0)
 
     const submit = screen.getByRole('button', { name: /^submit$/i })
@@ -172,7 +176,7 @@ describe('PublicLossReportScreen', () => {
     expect(screen.getByRole('link', { name: /privacy policy/i })).toHaveAttribute('href', '/privacy')
   })
 
-  it('requires the sharing acknowledgement before submit', () => {
+  it('submits the contact step without a sharing checkbox', async () => {
     renderForm()
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
     const photo = new File(['img'], 'found.jpg', { type: 'image/jpeg' })
@@ -207,7 +211,7 @@ describe('PublicLossReportScreen', () => {
     fireEvent.change(screen.getByLabelText(/^cnic$/i), { target: { value: '4210112345671' } })
     fireEvent.click(screen.getByRole('button', { name: /^submit$/i }))
 
-    expect(screen.getByText(/please acknowledge/i)).toBeInTheDocument()
-    expect(screen.queryByText('Received')).not.toBeInTheDocument()
+    expect(await screen.findByText('Received')).toBeInTheDocument()
+    expect(screen.queryByText(/please acknowledge/i)).not.toBeInTheDocument()
   })
 })

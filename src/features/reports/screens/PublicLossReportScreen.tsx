@@ -75,7 +75,6 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
   const [reporterName, setReporterName] = useState('')
   const [reporterPhone, setReporterPhone] = useState('')
   const [reporterCnic, setReporterCnic] = useState('')
-  const [shareAcknowledged, setShareAcknowledged] = useState(false)
   const [honeypot, setHoneypot] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -163,11 +162,6 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!submitLockRef.current.tryAcquire()) return
-    if (!shareAcknowledged) {
-      submitLockRef.current.release()
-      setError('Please acknowledge that these details may be shared with vets and researchers.')
-      return
-    }
     setSubmitting(true)
     setError(null)
 
@@ -262,7 +256,7 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
         reporterName,
         reporterPhone,
         reporterCnic,
-        shareAcknowledged,
+        shareAcknowledged: true,
         media: uploadedMedia,
       })
       if (!validated.valid) {
@@ -368,8 +362,8 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
             </h1>
             <p className="public-report__subtitle">
               If an animal has died, you can share what happened here.
-              We will not publish your name or phone number.
               If this helps stop an outbreak, Sanctuary may share these details with vets and researchers.
+              We will not publish your name or phone number.
             </p>
           </div>
 
@@ -576,18 +570,6 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
                     required
                   />
                 </div>
-                <label className="public-report__checkbox-label" htmlFor="loss-share-ack">
-                  <input
-                    id="loss-share-ack"
-                    type="checkbox"
-                    checked={shareAcknowledged}
-                    onChange={(e) => setShareAcknowledged(e.target.checked)}
-                  />
-                  <span>
-                    If this helps stop an outbreak, Sanctuary may share these details with vets and
-                    researchers, and will not publish my name or phone number.
-                  </span>
-                </label>
                 <p className="public-report__legal">
                   By submitting, you agree to the <Link to="/terms">Terms of use</Link> and{' '}
                   <Link to="/privacy">Privacy policy</Link>.
