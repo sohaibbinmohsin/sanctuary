@@ -21,6 +21,7 @@ describe('OrganizationModulesCard', () => {
     expect(screen.getByText('Disabled')).toBeInTheDocument()
     expect(screen.getByText('Rescue Reports')).toBeInTheDocument()
     expect(screen.getByText('Financial Ledger')).toBeInTheDocument()
+    expect(screen.getByText('Donors')).toBeInTheDocument()
     expect(screen.queryByLabelText(/Rescue Reports/i)).not.toBeInTheDocument()
 
     // Click Edit
@@ -77,5 +78,26 @@ describe('OrganizationModulesCard', () => {
     const animalsCheckbox = screen.getByLabelText(/Animal Records/i)
     expect(animalsCheckbox).toBeChecked()
     expect(animalsCheckbox).toBeDisabled()
+  })
+
+  it('lists Donors as a disabled module with the monthly-commitments description', () => {
+    const onSave = vi.fn()
+    render(
+      <OrganizationModulesCard
+        enabledModules={new Set(['animals', 'checklist'])}
+        canManage={true}
+        onSave={onSave}
+      />,
+    )
+
+    expect(screen.getByText('Donors')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Edit/i }))
+    expect(screen.getByLabelText(/Donors/i)).not.toBeChecked()
+    expect(
+      screen.getByText(
+        'Monthly commitments, membership types, and gifts linked from the ledger.',
+      ),
+    ).toBeInTheDocument()
   })
 })

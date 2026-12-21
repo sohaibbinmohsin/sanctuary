@@ -1,15 +1,16 @@
-export type AppModuleId = 'reports' | 'animals' | 'checklist' | 'ledger'
+export type AppModuleId = 'reports' | 'animals' | 'checklist' | 'ledger' | 'donors'
 
 export const ALL_MODULE_IDS: readonly AppModuleId[] = [
   'reports',
   'animals',
   'checklist',
   'ledger',
+  'donors',
 ] as const
 
 export const MODULE_PRESETS = {
-  full: ['reports', 'animals', 'checklist', 'ledger'],
-  sanctuary_only: ['animals', 'checklist', 'ledger'],
+  full: ['reports', 'animals', 'checklist', 'ledger', 'donors'],
+  sanctuary_only: ['animals', 'checklist', 'ledger', 'donors'],
   hotline: ['reports', 'animals'],
   clinic: ['animals', 'checklist'],
 } as const satisfies Record<string, readonly AppModuleId[]>
