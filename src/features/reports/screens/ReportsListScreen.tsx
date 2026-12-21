@@ -24,6 +24,10 @@ import {
   type ReportCompletionResult,
 } from '@/features/reports/domain/reportOutcomes'
 import { ReportTimelineCard } from '@/features/reports/components/ReportTimelineCard'
+import {
+  InProgressStageFilter,
+  type InProgressStage,
+} from '@/features/reports/components/InProgressStageFilter'
 import { supabase } from '@/shared/lib/supabase'
 import {
   listOpenPublicReports,
@@ -45,12 +49,6 @@ const FILTER_CONFIG: { key: FilterKey; label: string }[] = [
   { key: 'new', label: 'New reports' },
   { key: 'in_progress', label: 'In progress' },
   { key: 'completed', label: 'Completed' },
-]
-
-const IN_PROGRESS_STAGE_CHIPS: { key: 'accepted' | 'dispatched' | 'attended'; label: string }[] = [
-  { key: 'accepted', label: 'Accepted' },
-  { key: 'dispatched', label: 'Dispatched' },
-  { key: 'attended', label: 'Attended' },
 ]
 
 function getDayHeaderLabel(dateStr: string, todayStr: string, yesterdayStr: string): string {
@@ -82,7 +80,7 @@ export function ReportsListScreen() {
   const [inProgressCount, setInProgressCount] = useState<number | null>(null)
   const [openPublicCount, setOpenPublicCount] = useState(0)
   const [activeFilter, setActiveFilter] = useState<FilterKey>(() => initialCache?.activeFilter ?? 'all')
-  const [inProgressStage, setInProgressStage] = useState<'accepted' | 'dispatched' | 'attended' | null>(null)
+  const [inProgressStages, setInProgressStages] = useState<InProgressStage[]>([])
   const [searchQuery, setSearchQuery] = useState(() => initialCache?.searchQuery ?? '')
   const deferredQuery = useDeferredValue(searchQuery)
   const [loading, setLoading] = useState(() => !initialCache || initialCache.reports.length === 0)
@@ -283,8 +281,8 @@ export function ReportsListScreen() {
   // Filter reports by search query
   const filteredReports = useMemo(() => {
     const stageFiltered =
-      activeFilter === 'in_progress' && inProgressStage
-        ? reports.filter((r) => r.status === inProgressStage)
+      activeFilter === 'in_progress' && inProgressStages.length > 0
+        ? reports.filter((r) => inProgressStages.includes(r.status as InProgressStage))
         : reports
     const q = deferredQuery.trim().toLowerCase()
     if (!q) return stageFiltered
@@ -305,7 +303,7 @@ export function ReportsListScreen() {
         rep.includes(q)
       )
     })
-  }, [reports, deferredQuery, activeFilter, inProgressStage])
+  }, [reports, deferredQuery, activeFilter, inProgressStages])
 
   const targetReportId = useMemo(() => getLastClickedReportId(), [])
 
@@ -321,7 +319,7 @@ export function ReportsListScreen() {
     initialLimit: initialCache?.displayLimit,
     targetId: targetReportId,
     getId: (r) => r.id,
-    resetDeps: [deferredQuery, activeFilter, inProgressStage],
+    resetDeps: [deferredQuery, activeFilter, inProgressStages],
   })
 
   displayLimitRef.current = displayLimit
@@ -469,6 +467,28 @@ export function ReportsListScreen() {
                     : (inProgressCount ?? summary?.inProgress ?? summary?.inField ?? 0))
                 : 0
 
+          if (key === 'in_progress') {
+            return (
+              <InProgressStageFilter
+                key={key}
+                selected={activeFilter === 'in_progress'}
+                count={count}
+                selectedStages={inProgressStages}
+                onSelect={() => {
+                  defaultSelectedRef.current = true
+                  const cached = orgId ? getCachedReports(orgId) : null
+                  const cachedFilterList = cached?.reportsByFilter[key]
+                  if (cachedFilterList && cachedFilterList.length > 0) {
+                    setReports(cachedFilterList)
+                    setLoading(false)
+                  }
+                  setActiveFilter(key)
+                }}
+                onChangeStages={setInProgressStages}
+              />
+            )
+          }
+
           return (
             <button
               key={key}
@@ -484,7 +504,7 @@ export function ReportsListScreen() {
                   setLoading(false)
                 }
                 setActiveFilter(key)
-                if (key !== 'in_progress') setInProgressStage(null)
+                setInProgressStages([])
               }}
             >
               <span>{label}</span>
@@ -493,31 +513,6 @@ export function ReportsListScreen() {
           )
         })}
       </div>
-
-      {activeFilter === 'in_progress' ? (
-        <div
-          className="reports-status-filter"
-          role="group"
-          aria-label="In progress stage filter"
-          style={{ marginBottom: '1.25rem' }}
-        >
-          {IN_PROGRESS_STAGE_CHIPS.map(({ key, label }) => {
-            const count = reports.filter((r) => r.status === key).length
-            return (
-              <button
-                key={key}
-                type="button"
-                className={`chip${inProgressStage === key ? ' chip--active' : ''}`}
-                aria-pressed={inProgressStage === key}
-                onClick={() => setInProgressStage((current) => (current === key ? null : key))}
-              >
-                <span>{label}</span>
-                {count > 0 && <span className="chip-counter">{count}</span>}
-              </button>
-            )
-          })}
-        </div>
-      ) : null}
 
       {loading && reports.length === 0 ? (
         <div className="timeline-reports-feed" id="reports-timeline-container" aria-busy="true">

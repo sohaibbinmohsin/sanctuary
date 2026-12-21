@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { ReportsListScreen } from '@/features/reports/screens/ReportsListScreen'
 import * as domainModule from '@/features/reports/domain/rescueReports'
 import { invalidateReportsCache, setCachedReports } from '@/features/reports/domain/reportsCache'
+import * as useIsMobileHook from '@/shared/hooks/useIsMobile'
 
 vi.mock('@/shared/hooks/useDb', () => ({ useDb: () => ({}) }))
 vi.mock('@/shared/hooks/useCurrentMember', () => ({
@@ -12,9 +13,62 @@ vi.mock('@/shared/hooks/useCurrentMember', () => ({
   }),
 }))
 
+const IN_PROGRESS_STAGE_REPORTS = {
+  accepted: {
+    id: 'rep-accepted',
+    org_id: 'org-1',
+    report_number: 'PARC-R401',
+    species: 'cat',
+    chief_complaint: 'Waiting for team',
+    status: 'accepted',
+    location_area: 'Gulberg',
+    created_at: new Date().toISOString(),
+  },
+  dispatched: {
+    id: 'rep-dispatched',
+    org_id: 'org-1',
+    report_number: 'PARC-R402',
+    species: 'dog',
+    chief_complaint: 'Ambulance en route',
+    status: 'dispatched',
+    location_area: 'Johar Town',
+    created_at: new Date().toISOString(),
+  },
+  attended: {
+    id: 'rep-attended',
+    org_id: 'org-1',
+    report_number: 'PARC-R403',
+    species: 'dog',
+    chief_complaint: 'On scene',
+    status: 'attended',
+    location_area: 'Model Town',
+    created_at: new Date().toISOString(),
+  },
+}
+
+function mockInProgressStageReports() {
+  vi.spyOn(domainModule, 'getRescueOperationsSummary').mockResolvedValue({
+    total: 4,
+    awaitingTriage: 0,
+    inProgress: 3,
+    resolved: 0,
+    inField: 2,
+    attended: 1,
+    cancelled: 0,
+  })
+
+  vi.spyOn(domainModule, 'getRescueReports').mockImplementation(async (_db, _orgId, filter) => {
+    if (filter === 'completed') {
+      return [IN_PROGRESS_STAGE_REPORTS.attended] as any
+    }
+    return [IN_PROGRESS_STAGE_REPORTS.accepted, IN_PROGRESS_STAGE_REPORTS.dispatched] as any
+  })
+}
+
 describe('ReportsListScreen', () => {
   beforeEach(() => {
     invalidateReportsCache()
+    vi.spyOn(useIsMobileHook, 'useIsMobile').mockReturnValue(false)
   })
   it('renders timeline grouped reports, search bar, and header link', async () => {
     vi.spyOn(domainModule, 'getRescueReports').mockResolvedValue([
@@ -297,55 +351,8 @@ describe('ReportsListScreen', () => {
     expect(inProgressChip).toHaveTextContent('6')
   })
 
-  it('shows Accepted, Dispatched, and Attended chips under In progress and filters the loaded list', async () => {
-    vi.spyOn(domainModule, 'getRescueOperationsSummary').mockResolvedValue({
-      total: 4,
-      awaitingTriage: 0,
-      inProgress: 3,
-      resolved: 0,
-      inField: 2,
-      attended: 1,
-      cancelled: 0,
-    })
-
-    vi.spyOn(domainModule, 'getRescueReports').mockImplementation(async (_db, _orgId, filter) => {
-      if (filter === 'completed') {
-        return [
-          {
-            id: 'rep-attended',
-            org_id: 'org-1',
-            report_number: 'PARC-R403',
-            species: 'dog',
-            chief_complaint: 'On scene',
-            status: 'attended',
-            location_area: 'Model Town',
-            created_at: new Date().toISOString(),
-          },
-        ] as any
-      }
-      return [
-        {
-          id: 'rep-accepted',
-          org_id: 'org-1',
-          report_number: 'PARC-R401',
-          species: 'cat',
-          chief_complaint: 'Waiting for team',
-          status: 'accepted',
-          location_area: 'Gulberg',
-          created_at: new Date().toISOString(),
-        },
-        {
-          id: 'rep-dispatched',
-          org_id: 'org-1',
-          report_number: 'PARC-R402',
-          species: 'dog',
-          chief_complaint: 'Ambulance en route',
-          status: 'dispatched',
-          location_area: 'Johar Town',
-          created_at: new Date().toISOString(),
-        },
-      ] as any
-    })
+  it('keeps the top status chips and does not render a second stage chip row', async () => {
+    mockInProgressStageReports()
 
     render(
       <MemoryRouter>
@@ -354,26 +361,122 @@ describe('ReportsListScreen', () => {
     )
 
     expect(await screen.findByText('PARC-R401')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^All$/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^New reports$/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /In progress/i })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: /^Accepted/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Dispatched/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Attended/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Completed$/i })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'In progress stage filter' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Accepted/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Dispatched/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Attended/i })).not.toBeInTheDocument()
+  })
+
+  it('opens the In progress stage dropdown as a card on desktop', async () => {
+    mockInProgressStageReports()
+
+    render(
+      <MemoryRouter>
+        <ReportsListScreen />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('PARC-R401')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /In progress/i }))
+
+    const card = await screen.findByRole('group', { name: 'In progress stages' })
+    expect(card).toHaveClass('reports-stage-filter__card')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Accepted' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Dispatched' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Attended' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument()
+  })
+
+  it('opens the In progress stage dropdown as a sheet on mobile', async () => {
+    vi.spyOn(useIsMobileHook, 'useIsMobile').mockReturnValue(true)
+    mockInProgressStageReports()
+
+    render(
+      <MemoryRouter>
+        <ReportsListScreen />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('PARC-R401')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /In progress/i }))
+
+    const sheet = await screen.findByRole('dialog')
+    expect(sheet).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'In progress stages' })).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Accepted' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Dispatched' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Attended' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument()
+  })
+
+  it('filters the loaded In progress list by one or more selected stages and labels the control', async () => {
+    mockInProgressStageReports()
+
+    render(
+      <MemoryRouter>
+        <ReportsListScreen />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('PARC-R401')).toBeInTheDocument()
     expect(screen.getByText('PARC-R402')).toBeInTheDocument()
     expect(screen.getByText('PARC-R403')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /^Accepted/i }))
+    fireEvent.click(screen.getByRole('button', { name: /In progress/i }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Accepted' }))
 
     await waitFor(() => {
       expect(screen.getByText('PARC-R401')).toBeInTheDocument()
       expect(screen.queryByText('PARC-R402')).not.toBeInTheDocument()
       expect(screen.queryByText('PARC-R403')).not.toBeInTheDocument()
     })
-    expect(screen.getByRole('button', { name: /In progress/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /In progress \(Accepted\)/i })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /^All$/i }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Dispatched' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Attended' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Accepted' }))
+
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: /^Accepted/i })).not.toBeInTheDocument()
+      expect(screen.queryByText('PARC-R401')).not.toBeInTheDocument()
+      expect(screen.getByText('PARC-R402')).toBeInTheDocument()
+      expect(screen.getByText('PARC-R403')).toBeInTheDocument()
     })
+    expect(screen.getByRole('button', { name: /In progress \(Dispatched, Attended\)/i })).toBeInTheDocument()
+  })
+
+  it('clears selected In progress stages with Clear filters', async () => {
+    mockInProgressStageReports()
+
+    render(
+      <MemoryRouter>
+        <ReportsListScreen />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('PARC-R401')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /In progress/i }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Dispatched' }))
+
+    await waitFor(() => {
+      expect(screen.queryByText('PARC-R401')).not.toBeInTheDocument()
+      expect(screen.getByText('PARC-R402')).toBeInTheDocument()
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('PARC-R401')).toBeInTheDocument()
+      expect(screen.getByText('PARC-R402')).toBeInTheDocument()
+      expect(screen.getByText('PARC-R403')).toBeInTheDocument()
+    })
+    expect(screen.getByRole('button', { name: /In progress/i })).toHaveTextContent(/^In progress/)
+    expect(screen.getByRole('button', { name: /In progress/i })).not.toHaveTextContent('Dispatched')
+    expect(screen.getByRole('button', { name: /In progress/i })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('renders instantly from cache without loading skeletons when navigating back', () => {
