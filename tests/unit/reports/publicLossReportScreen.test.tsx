@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { PublicLossReportScreen } from '@/features/reports/screens/PublicLossReportScreen'
 
 describe('PublicLossReportScreen', () => {
@@ -43,6 +43,24 @@ describe('PublicLossReportScreen', () => {
     expect(fileInput.accept).toMatch(/video/)
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))
     expect(screen.getByText('Please add at least one photo or video.')).toBeInTheDocument()
+  })
+
+  it('opens the date and time picker when the when field is tapped', () => {
+    renderForm()
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
+    const photo = new File(['img'], 'found.jpg', { type: 'image/jpeg' })
+    fireEvent.change(fileInput, { target: { files: [photo] } })
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }))
+
+    const when = screen.getByLabelText(/when was the animal found/i) as HTMLInputElement
+    expect(when).toHaveAttribute('type', 'datetime-local')
+    const showPicker = vi.fn()
+    when.showPicker = showPicker
+
+    fireEvent.click(when)
+
+    expect(showPicker).toHaveBeenCalledTimes(1)
+    expect(screen.getAllByRole('button', { name: /record a voice note/i }).length).toBeGreaterThanOrEqual(2)
   })
 
   it('offers typed and audio answers for place, when, and each question', () => {

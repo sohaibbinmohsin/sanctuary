@@ -88,6 +88,17 @@ export function LossAnswerField({
     onAudio(null)
   }
 
+  function openDateTimePicker(event: { currentTarget: HTMLInputElement }) {
+    if (inputType !== 'datetime-local') return
+    const input = event.currentTarget
+    if (typeof input.showPicker !== 'function') return
+    try {
+      input.showPicker()
+    } catch {
+      // Some browsers throw if the picker is already open.
+    }
+  }
+
   return (
     <div className="public-report__field loss-report__answer">
       <label htmlFor={id} className="public-report__label">
@@ -109,6 +120,7 @@ export function LossAnswerField({
           className="public-report__input"
           value={value}
           onChange={(event) => onChange(event.target.value)}
+          onClick={openDateTimePicker}
         />
       )}
       <div className="loss-report__audio-row">
