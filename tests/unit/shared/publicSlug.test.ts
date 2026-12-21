@@ -5,6 +5,7 @@ import {
   isValidPublicSlugFormat,
   defaultPublicSlug,
   publicShelterPath,
+  canUsePublicSlug,
 } from '@/shared/lib/public/slug'
 
 describe('public slug', () => {
@@ -15,7 +16,12 @@ describe('public slug', () => {
   it('rejects reserved paths', () => {
     expect(isReservedPublicSlug('login')).toBe(true)
     expect(isReservedPublicSlug('animals')).toBe(true)
+    expect(isReservedPublicSlug('donors')).toBe(true)
     expect(isReservedPublicSlug('tosc')).toBe(false)
+  })
+
+  it('rejects donors as a public shelter slug', () => {
+    expect(canUsePublicSlug('donors')).toBe(false)
   })
 
   it('validates format', () => {

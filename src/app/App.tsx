@@ -21,6 +21,7 @@ const APP_ROOTS = new Set([
   'reports',
   'animals',
   'ledger',
+  'donors',
   'dashboard',
   'settings',
   'checklist',
