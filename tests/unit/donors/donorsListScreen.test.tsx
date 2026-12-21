@@ -49,7 +49,7 @@ describe('DonorsListScreen', () => {
       </MemoryRouter>,
     )
     expect(await screen.findByRole('heading', { name: 'Donors' })).toBeInTheDocument()
-    expect(screen.getByText('monthly commitments for this shelter.')).toBeInTheDocument()
+    expect(screen.getByText('Monthly commitments for this shelter.')).toBeInTheDocument()
     expect(await screen.findByText('Member A')).toBeInTheDocument()
     expect(screen.getByText('Type One')).toBeInTheDocument()
     expect(screen.getByText(/PKR/)).toBeInTheDocument()

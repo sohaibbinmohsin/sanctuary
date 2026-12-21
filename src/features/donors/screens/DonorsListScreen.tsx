@@ -64,7 +64,7 @@ export function DonorsListScreen() {
     >
       <PageHeader
         title="Donors"
-        subtitle="monthly commitments for this shelter."
+        subtitle="Monthly commitments for this shelter."
         actions={
           list.length > 0 ? (
             <Button to="/donors/new" variant="accent">
