@@ -84,6 +84,7 @@ def main() -> int:
         print("::error::Could not read the production service role key from the Supabase API.", file=sys.stderr)
         return 1
 
+    # psql interpolates :'variables' from stdin or a file. It does not do that for -c.
     subprocess.run(
         [
             "psql",
@@ -94,9 +95,9 @@ def main() -> int:
             f"functions_base={functions_base}",
             "-v",
             f"service_role={service_role}",
-            "-c",
-            SQL,
         ],
+        input=SQL,
+        text=True,
         check=True,
     )
     print("Scheduled report-alerts cron. Existing checklist-reminders jobs are left unchanged.")
