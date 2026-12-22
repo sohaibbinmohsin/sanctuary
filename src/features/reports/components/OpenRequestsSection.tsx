@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { MapPin, Phone, User, IdentificationCard, Check, X } from '@phosphor-icons/react'
 import { supabase } from '@/shared/lib/supabase'
 import { publicPhotoUrl } from '@/shared/lib/r2/upload'
+import { ProofMedia } from '@/features/reports/components/ProofMedia'
 import { Button } from '@/shared/ui/Button'
 import {
   listOpenPublicReports,
@@ -194,7 +195,7 @@ export function OpenRequestsSection({
                 </div>
 
                 {firstPhoto ? (
-                  <img
+                  <ProofMedia
                     src={firstPhoto}
                     alt={`${req.report_number} preview`}
                     style={{

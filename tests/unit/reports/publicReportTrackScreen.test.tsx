@@ -484,6 +484,54 @@ describe('PublicReportTrackScreen', () => {
     expect(screen.queryByRole('dialog', { name: 'Case photo preview' })).not.toBeInTheDocument()
   })
 
+  it('plays stored video proof on tracking when the case photo URL cannot be decoded as an image', async () => {
+    localStorage.setItem(
+      'sanctuary_public_reports_v1',
+      JSON.stringify([
+        {
+          id: 'pub-video-1',
+          report_number: 'PUB-R137',
+          status: 'logged',
+          species: 'dog',
+          animal_count: 1,
+          life_stage: 'adult',
+          chief_complaint: 'Injured',
+          city: 'Lahore',
+          location_area: 'Model Town',
+          photos: [
+            {
+              id: 'rp-video',
+              r2_key: 'https://cdn.example.com/public/reports/draft/video.jpg',
+            },
+          ],
+          created_at: '2026-12-22T13:31:00Z',
+        },
+      ]),
+    )
+
+    render(
+      <MemoryRouter initialEntries={['/report/track/PUB-R137']}>
+        <Routes>
+          <Route path="/report/track/:reportNumber" element={<PublicReportTrackScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const thumbBtn = await screen.findByRole('button', { name: 'View case photo 1' })
+    const img = thumbBtn.querySelector('img')
+    expect(img).not.toBeNull()
+    fireEvent.error(img!)
+    fireEvent.error(img!)
+    const video = await screen.findByLabelText('Case photo 1')
+    expect(video.tagName).toBe('VIDEO')
+
+    fireEvent.click(thumbBtn)
+    const dialog = await screen.findByRole('dialog', { name: 'Case photo preview' })
+    const player = dialog.querySelector('video')
+    expect(player).not.toBeNull()
+    expect(player).toHaveAttribute('controls')
+  })
+
   it('does not fall back to stale localStorage when live RPC confirms report is deleted', async () => {
     localStorage.setItem(
       'sanctuary_public_reports_v1',

@@ -15,6 +15,7 @@ import {
 } from '@/features/reports/domain/rescueReports'
 import { getLocalPhoto } from '@/features/photos/domain/photos'
 import { publicPhotoUrl } from '@/shared/lib/r2/upload'
+import { ProofMedia } from './ProofMedia'
 import { ReportLocationMap } from './ReportLocationMap'
 
 export type ReportFactsGridProps = {
@@ -186,20 +187,10 @@ export function ReportFactsGrid({ report }: ReportFactsGridProps) {
                       display: 'block',
                     }}
                   >
-                    <img
+                    <ProofMedia
                       src={url}
                       alt={`Proof photo ${index + 1}`}
-                      onError={(e) => {
-                        const img = e.currentTarget
-                        if (img.dataset.retried) return
-                        img.dataset.retried = '1'
-                        const pub = p.r2_key ? publicPhotoUrl(p.r2_key) : null
-                        if (pub && img.src !== pub) {
-                          img.src = pub
-                        } else if (pub) {
-                          img.src = `${pub}${pub.includes('?') ? '&' : '?'}t=${Date.now()}`
-                        }
-                      }}
+                      retrySrc={p.r2_key ? publicPhotoUrl(p.r2_key) : null}
                       style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                     />
                   </button>
@@ -608,10 +599,11 @@ export function ReportFactsGrid({ report }: ReportFactsGridProps) {
             >
               <X size={22} weight="bold" aria-hidden />
             </button>
-            <img
-              src={photoUrls[photos[photoLightboxIndex].id]}
+            <ProofMedia
+              src={photoUrls[photos[photoLightboxIndex].id]!}
               alt={`Proof photo ${photoLightboxIndex + 1}`}
               className="proof-viewer__img"
+              controls
               onClick={(e) => e.stopPropagation()}
             />
             {photos.length > 1 ? (
