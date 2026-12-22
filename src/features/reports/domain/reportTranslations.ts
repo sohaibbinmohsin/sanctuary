@@ -140,6 +140,7 @@ export interface ReportTranslations {
   photosHeading: string
   uploadPhoto: string
   takePhoto: string
+  photoOnlyError: string
 
   // Step 3 Contact
   phoneLabel: string
@@ -286,6 +287,7 @@ export const TRANSLATIONS_EN: ReportTranslations = {
   photosHeading: 'Photos of the animal or scene',
   uploadPhoto: 'Add photo',
   takePhoto: 'Take photo',
+  photoOnlyError: 'Please choose a photo. Videos cannot be attached to a case report.',
 
   phoneLabel: 'Mobile phone number',
   phonePlaceholder: '0300 1234567',
@@ -428,6 +430,7 @@ export const TRANSLATIONS_UR: ReportTranslations = {
   photosHeading: 'تصاویر شامل کریں (زیادہ سے زیادہ 5)',
   uploadPhoto: 'تصویر اپلوڈ کریں',
   takePhoto: 'کیمرے سے تصویر لیں',
+  photoOnlyError: 'براہ کرم تصویر منتخب کریں۔ ویڈیو کیس رپورٹ میں شامل نہیں کی جا سکتی۔',
 
   phoneLabel: 'فون نمبر',
   phonePlaceholder: '0300 1234567',

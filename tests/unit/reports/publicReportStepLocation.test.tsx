@@ -488,4 +488,47 @@ describe('PublicReportStepLocation', () => {
     fireEvent.click(nextBtn)
     expect(onNext).toHaveBeenCalledTimes(1)
   })
+
+  it('rejects a video file, does not stage it, and shows a clear photo-only error', () => {
+    const onAddPhotos = vi.fn()
+    render(
+      <PublicReportStepLocation
+        draft={INITIAL_DRAFT}
+        photos={[]}
+        onUpdate={vi.fn()}
+        onAddPhotos={onAddPhotos}
+        onRemovePhoto={vi.fn()}
+        onBack={vi.fn()}
+        onNext={vi.fn()}
+      />,
+    )
+    const fileInput = document.querySelector('input[type="file"][multiple]') as HTMLInputElement
+    const video = new File(['fake-video'], 'clip.mp4', { type: 'video/mp4' })
+    fireEvent.change(fileInput, { target: { files: [video] } })
+    expect(onAddPhotos).not.toHaveBeenCalled()
+    expect(screen.getByText(/please choose a photo/i)).toBeInTheDocument()
+    expect(screen.getByText(/videos cannot be attached/i)).toBeInTheDocument()
+  })
+
+  it('still stages image files after a mixed selection and warns about the video', () => {
+    const onAddPhotos = vi.fn()
+    render(
+      <PublicReportStepLocation
+        draft={INITIAL_DRAFT}
+        photos={[]}
+        onUpdate={vi.fn()}
+        onAddPhotos={onAddPhotos}
+        onRemovePhoto={vi.fn()}
+        onBack={vi.fn()}
+        onNext={vi.fn()}
+      />,
+    )
+    const fileInput = document.querySelector('input[type="file"][multiple]') as HTMLInputElement
+    const photo = new File(['fake-image'], 'rescue.jpg', { type: 'image/jpeg' })
+    const video = new File(['fake-video'], 'clip.mp4', { type: 'video/mp4' })
+    fireEvent.change(fileInput, { target: { files: [photo, video] } })
+    expect(onAddPhotos).toHaveBeenCalledTimes(1)
+    expect(onAddPhotos.mock.calls[0]![0]).toHaveLength(1)
+    expect(screen.getByText(/videos cannot be attached/i)).toBeInTheDocument()
+  })
 })

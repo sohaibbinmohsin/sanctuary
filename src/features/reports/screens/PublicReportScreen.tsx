@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useRef, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Check, X } from '@phosphor-icons/react'
-import { compressImage, requestPublicReportUpload } from '@/shared/lib/r2/upload'
+import { requestPublicReportUpload } from '@/shared/lib/r2/upload'
+import { preparePublicReportPhoto } from '@/features/reports/domain/publicReportImage'
 import {
   useReportDraft,
   INITIAL_DRAFT,
@@ -219,18 +220,14 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
         for (const item of photos) {
           if (!item.blob) continue
           try {
-            let compressed: Blob = item.blob
-            try {
-              compressed = await compressImage(item.blob)
-            } catch {
-              // Fall back to original blob when canvas/createImageBitmap is unavailable
-            }
+            const compressed = await preparePublicReportPhoto(item.blob)
             const photoId = crypto.randomUUID()
             const key = `public/reports/${draftUploadId}/${photoId}.jpg`
-            const { uploadUrl, publicUrl } = await requestPublicReportUpload(key)
+            const { uploadUrl, publicUrl } = await requestPublicReportUpload(key, 'image/jpeg')
             if (uploadUrl && !uploadUrl.includes('mock=upload')) {
               const put = await fetch(uploadUrl, {
                 method: 'PUT',
+                headers: { 'Content-Type': 'image/jpeg' },
                 body: compressed,
               })
               if (!put.ok) {

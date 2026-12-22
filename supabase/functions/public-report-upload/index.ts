@@ -6,6 +6,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1'
 import { consumeRateLimit } from '../_shared/rateLimit.ts'
+import { isAllowedPublicReportImageContentType } from '../_shared/publicReportImage.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -141,7 +142,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const rawBody = (await req.json()) as { key?: string }
+    const rawBody = (await req.json()) as { key?: string; contentType?: string }
     const publicKey = rawBody.key?.replace(/^\/+/, '') ?? ''
     const publicReportKeyPattern =
       /^public\/reports\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/i
@@ -150,6 +151,15 @@ Deno.serve(async (req) => {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
+    }
+    if (!isAllowedPublicReportImageContentType(rawBody.contentType)) {
+      return new Response(
+        JSON.stringify({ error: 'Please attach a photo. Videos cannot be uploaded.' }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        },
+      )
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''

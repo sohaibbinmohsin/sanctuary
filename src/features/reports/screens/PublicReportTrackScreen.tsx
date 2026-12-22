@@ -23,6 +23,7 @@ import { useDb } from '@/shared/hooks/useDb'
 import { supabase } from '@/shared/lib/supabase'
 import { getLocalPhoto } from '@/features/photos/domain/photos'
 import { publicPhotoUrl } from '@/shared/lib/r2/upload'
+import { ProofMedia } from '@/features/reports/components/ProofMedia'
 import { maskPhoneNumber, maskCnic } from '@/features/reports/domain/privacyMask'
 import { useReportTrackSeo } from '@/features/reports/domain/reportSeo'
 import {
@@ -1081,7 +1082,7 @@ export function PublicReportTrackScreen() {
                                 display: 'inline-block',
                               }}
                             >
-                              <img
+                              <ProofMedia
                                 src={src}
                                 alt={`Case photo ${idx + 1}`}
                                 className="public-track__photo-img"
@@ -1181,10 +1182,11 @@ export function PublicReportTrackScreen() {
           >
             <X size={22} weight="bold" aria-hidden />
           </button>
-          <img
+          <ProofMedia
             src={lightboxPhotoUrl}
             alt="Case photo preview"
             className="proof-viewer__img"
+            controls
             onClick={(e) => e.stopPropagation()}
           />
         </div>

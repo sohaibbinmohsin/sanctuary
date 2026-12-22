@@ -16,6 +16,7 @@ import { ReportLocationMap } from '@/features/reports/components/ReportLocationM
 import { requestCurrentPosition } from '@/features/reports/domain/coordinates'
 import { extractPhotoMetadata } from '@/features/reports/domain/exif'
 import { classifyReportPhoto } from '@/features/reports/domain/visionClassifier'
+import { isPublicReportImageFile } from '@/features/reports/domain/publicReportImage'
 import type { ReportDraftState } from '@/features/reports/hooks/useReportDraft'
 import {
   type ReportLanguage,
@@ -57,6 +58,7 @@ export function PublicReportStepLocation({
   const [gpsError, setGpsError] = useState<string | null>(null)
   const [fromExif, setFromExif] = useState(false)
   const [lightboxPhotoUrl, setLightboxPhotoUrl] = useState<string | null>(null)
+  const [photoError, setPhotoError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!lightboxPhotoUrl) return
@@ -120,22 +122,32 @@ export function PublicReportStepLocation({
   async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const files = e.target.files
     if (!files || files.length === 0) return
+    const selected = Array.from(files)
+    const imageFiles = selected.filter((file) => isPublicReportImageFile(file))
+    const rejectedCount = selected.length - imageFiles.length
+    if (rejectedCount > 0) {
+      setPhotoError(t.photoOnlyError)
+    } else {
+      setPhotoError(null)
+    }
     const items: PublicPhotoItem[] = []
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i]!
+    for (const file of imageFiles) {
       items.push({
         id: crypto.randomUUID(),
         url: URL.createObjectURL(file),
         blob: file,
       })
     }
-    onAddPhotos(items)
+    if (items.length > 0) {
+      onAddPhotos(items)
+    }
     e.target.value = ''
+    if (imageFiles.length === 0) return
 
     // Attempt EXIF GPS extraction from the uploaded photos
-    for (let i = 0; i < files.length; i++) {
+    for (let i = 0; i < imageFiles.length; i++) {
       try {
-        const meta = await extractPhotoMetadata(files[i]!)
+        const meta = await extractPhotoMetadata(imageFiles[i]!)
         if (meta && meta.latitude != null && meta.longitude != null) {
           setFromExif(true)
           setLocationMode('auto')
@@ -160,8 +172,8 @@ export function PublicReportStepLocation({
     }
 
     // Trigger non-blocking AI vision analysis in the background
-    if (files.length > 0) {
-      const primaryFile = files[0]!
+    if (imageFiles.length > 0) {
+      const primaryFile = imageFiles[0]!
       Promise.resolve(classifyReportPhoto(primaryFile))
         .then((analysis) => {
           if (!analysis || !analysis.is_animal_present) return
@@ -364,6 +376,11 @@ export function PublicReportStepLocation({
           </div>
         ) : null}
 
+        {photoError ? (
+          <span className="public-report__error" style={{ fontSize: 'var(--text-xs)' }}>
+            {photoError}
+          </span>
+        ) : null}
         {photos.length === 0 ? (
           <span className="public-report__error" style={{ fontSize: 'var(--text-xs)' }}>
             Please attach at least 1 photo to continue.

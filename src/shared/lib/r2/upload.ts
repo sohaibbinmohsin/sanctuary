@@ -110,6 +110,7 @@ export async function requestPublicLossUpload(
 
 export async function requestPublicReportUpload(
   key: string,
+  contentType = 'image/jpeg',
 ): Promise<SignedUpload> {
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
   if (!supabaseUrl) {
@@ -128,7 +129,7 @@ export async function requestPublicReportUpload(
   const res = await fetch(`${supabaseUrl}/functions/v1/public-report-upload`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ key }),
+    body: JSON.stringify({ key, contentType }),
   })
   if (!res.ok) {
     throw new Error(`Public signed URL request failed: ${res.status}`)

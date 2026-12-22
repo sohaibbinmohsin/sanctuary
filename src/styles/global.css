@@ -4095,6 +4095,11 @@ button.check-row {
   background: var(--color-paper);
 }
 
+.proof-viewer video.proof-viewer__img {
+  width: min(100%, 40rem);
+  background: #000;
+}
+
 .proof-viewer__close {
   position: absolute;
   top: calc(var(--space-4) + var(--safe-top));
