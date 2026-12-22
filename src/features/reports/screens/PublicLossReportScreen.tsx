@@ -78,6 +78,7 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
   const [honeypot, setHoneypot] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
 
   const handleClose = useCallback(() => {
     if (window.history.length > 1) {
@@ -169,7 +170,7 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
     if (honeypot.trim() !== '' || elapsedMs < effectiveMinDuration) {
       setSubmitting(false)
       submitLockRef.current.release()
-      navigate('/report/loss/received/000')
+      setSubmitted(true)
       return
     }
 
@@ -263,7 +264,6 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
         throw new Error(validated.error)
       }
 
-      let reportNumber = `LOSS-R${Math.floor(100 + Math.random() * 900)}`
       if (supabaseUrl) {
         const anonKey =
           import.meta.env.VITE_SUPABASE_ANON_KEY ||
@@ -298,25 +298,10 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
           const errPayload = await res.json().catch(() => ({}))
           throw new Error(errPayload.error || `Failed to submit report (${res.status})`)
         }
-        const result = (await res.json()) as { reportNumber?: string }
-        if (result.reportNumber) reportNumber = result.reportNumber
       }
 
-      try {
-        localStorage.setItem(
-          `sanctuary_loss_report_${reportNumber}`,
-          JSON.stringify({
-            report_number: reportNumber,
-            city: validated.data.city,
-            location_area: validated.data.locationArea,
-            found_at: validated.data.foundAt,
-            created_at: new Date().toISOString(),
-          }),
-        )
-      } catch {}
-
       setSubmitting(false)
-      navigate(`/report/loss/received/${reportNumber}`)
+      setSubmitted(true)
     } catch (err) {
       setSubmitting(false)
       submitLockRef.current.release()
@@ -356,6 +341,27 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
         </header>
 
         <div className="public-report__dialog-body" ref={dialogBodyRef}>
+          {submitted ? (
+            <div className="loss-report__confirm-card" role="status">
+              <h1 id="public-loss-dialog-title" className="public-report__title">
+                We're sorry for your loss
+              </h1>
+              <p className="public-report__subtitle">
+                Thank you for telling us. We have received what you shared.
+              </p>
+              <p className="loss-report__lead">
+                What you shared can help vets and researchers understand what happened.
+                If this helps stop an outbreak, it may protect other animals.
+                We will not publish your name or phone number.
+              </p>
+              <div className="public-report__actions">
+                <Link to="/" className="public-report__btn public-report__btn--primary">
+                  Return home
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <>
           <div className="public-report__intro">
             <h1 id="public-loss-dialog-title" className="public-report__title">
               We're sorry for your loss
@@ -591,6 +597,8 @@ export function PublicLossReportScreen({ minSubmissionDurationMs }: PublicLossRe
               </form>
             )}
           </div>
+            </>
+          )}
         </div>
       </div>
     </div>

@@ -30,6 +30,7 @@ import {
   type InProgressStage,
 } from '@/features/reports/components/InProgressStageFilter'
 import { supabase } from '@/shared/lib/supabase'
+import { useLossReportAccess } from '@/features/reports/hooks/useLossReportAccess'
 import {
   listOpenPublicReports,
   openPublicReportToRescueReport,
@@ -71,6 +72,7 @@ const PAGE_BATCH_SIZE = 60
 export function ReportsListScreen() {
   const db = useDb()
   const { member } = useCurrentMember()
+  const { allowed: canSeeLossReports } = useLossReportAccess()
   const orgId = member?.orgId ?? ''
 
   const initialCache = orgId ? getCachedReports(orgId) : null
@@ -434,9 +436,11 @@ export function ReportsListScreen() {
           ) : undefined
         }
       />
-      <p className="reports-loss-link-wrap" style={{ margin: '0 0 0.75rem' }}>
-        <Link to="/reports/loss">Loss reports</Link>
-      </p>
+      {canSeeLossReports ? (
+        <p className="reports-loss-link-wrap" style={{ margin: '0 0 0.75rem' }}>
+          <Link to="/reports/loss">Loss reports</Link>
+        </p>
+      ) : null}
       <div className="reports-search-bar-wrap" style={{ marginBottom: '0.75rem' }}>
         <div className="filter-bar__search">
           <MagnifyingGlass size={18} weight="bold" aria-hidden />

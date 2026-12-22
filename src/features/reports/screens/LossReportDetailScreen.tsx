@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Navigate, useParams } from 'react-router-dom'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { getLossReport, type LossReport } from '@/features/reports/domain/lossReports'
+import { useLossReportAccess } from '@/features/reports/hooks/useLossReportAccess'
 import { publicPhotoUrl } from '@/shared/lib/r2/upload'
 import { LOSS_REPORT_QUESTIONS } from '@/features/reports/domain/lossReportPayload'
 import '@/features/reports/reports.css'
@@ -30,11 +31,12 @@ function AnswerBlock({
 
 export function LossReportDetailScreen() {
   const { id } = useParams<{ id: string }>()
+  const { allowed, loading: accessLoading } = useLossReportAccess()
   const [report, setReport] = useState<LossReport | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!id) return
+    if (!id || accessLoading || !allowed) return
     let mounted = true
     void getLossReport(id)
       .then((row) => {
@@ -46,7 +48,20 @@ export function LossReportDetailScreen() {
     return () => {
       mounted = false
     }
-  }, [id])
+  }, [id, accessLoading, allowed])
+
+  if (accessLoading) {
+    return (
+      <section className="screen">
+        <PageHeader title="Loss report" backTo="/reports/loss" backLabel="Loss reports" />
+        <p>Loading…</p>
+      </section>
+    )
+  }
+
+  if (!allowed) {
+    return <Navigate to="/reports" replace />
+  }
 
   if (error) {
     return (

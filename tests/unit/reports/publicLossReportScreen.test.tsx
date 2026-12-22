@@ -176,8 +176,7 @@ describe('PublicLossReportScreen', () => {
     expect(screen.getByRole('link', { name: /privacy policy/i })).toHaveAttribute('href', '/privacy')
   })
 
-  it('submits the contact step without a sharing checkbox', async () => {
-    renderForm()
+  async function fillAndSubmit() {
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
     const photo = new File(['img'], 'found.jpg', { type: 'image/jpeg' })
     fireEvent.change(fileInput, { target: { files: [photo] } })
@@ -210,8 +209,30 @@ describe('PublicLossReportScreen', () => {
     fireEvent.change(screen.getByLabelText(/^phone$/i), { target: { value: '03001234567' } })
     fireEvent.change(screen.getByLabelText(/^cnic$/i), { target: { value: '4210112345671' } })
     fireEvent.click(screen.getByRole('button', { name: /^submit$/i }))
+  }
 
-    expect(await screen.findByText('Received')).toBeInTheDocument()
+  it('submits the contact step without a sharing checkbox', async () => {
+    renderForm()
+    await fillAndSubmit()
+
+    expect(await screen.findByRole('heading', { name: /we're sorry for your loss/i })).toBeInTheDocument()
     expect(screen.queryByText(/please acknowledge/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('Received')).not.toBeInTheDocument()
+  })
+
+  it('shows a confirmation card on the form without a loss ID after submit', async () => {
+    renderForm()
+    await fillAndSubmit()
+
+    const card = await screen.findByRole('status')
+    expect(card).toHaveTextContent(/thank you for telling us/i)
+    expect(card).toHaveTextContent(/we're sorry for your loss/i)
+    expect(card).toHaveTextContent(/vets and researchers/i)
+    expect(card).toHaveTextContent(/outbreak|other animals/i)
+    expect(screen.getByRole('link', { name: /return home/i })).toHaveAttribute('href', '/')
+    expect(screen.queryByText(/LOSS-R/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('Received')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/your name/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })

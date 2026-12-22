@@ -14,7 +14,7 @@ export type LegalDocument = {
 export const LEGAL_CONTACT_EMAIL = 'hello@themohsinproject.org'
 export const LEGAL_WHATSAPP_LABEL = '0339 000 8674'
 export const LEGAL_WHATSAPP_HREF = 'https://wa.me/923390008674'
-export const LEGAL_UPDATED = '21 December 2026'
+export const LEGAL_UPDATED = '22 December 2026'
 
 export const PRIVACY_POLICY: LegalDocument = {
   title: 'Privacy policy',
@@ -66,8 +66,8 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Partner shelters, clinics, and rescue teams signed into Sanctuary can see the full Report a case record, including your name, phone number, and CNIC, so they can respond and contact you.',
         'Sanctuary may share case details with responding partners in the network.',
         'Anyone who has the tracking link can open the public case page. That page shows photos, location, notes, your name, and a partly hidden phone number and CNIC.',
-        'Staff signed into Sanctuary can see a full loss form submission, including your name, phone number, and CNIC, so they can follow up.',
-        'A loss form is not a public rescue case. We will not publish your name or phone number from the loss form. If someone looks up a loss report number, that page shows the report number, place, and time only.',
+        'Only one signed-in Sanctuary account can see a full loss form submission, including your name, phone number, and CNIC, so they can follow up. Other staff accounts cannot see those reports.',
+        'A loss form is not a public rescue case. We will not publish your name or phone number from the loss form.',
         'If a loss report may help stop an outbreak, Sanctuary may share outbreak details with vets and researchers. We will not publish your name or phone number when we do that.',
         'Photos, videos, audio, and other files sit in storage that can be opened by link. Anyone who has a file link can open that file.',
       ],
