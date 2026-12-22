@@ -657,7 +657,8 @@ input#loss-area::-webkit-calendar-picker-indicator {
   cursor: zoom-in;
 }
 
-.public-report__photo-thumb img {
+.public-report__photo-thumb img,
+.public-report__photo-thumb video {
   width: 100%;
   height: 100%;
   object-fit: cover;

@@ -108,10 +108,9 @@ export async function requestPublicLossUpload(
   return (await res.json()) as SignedUpload
 }
 
-export async function requestPublicReportUpload(
-  key: string,
-  contentType = 'image/jpeg',
-): Promise<SignedUpload> {
+async function publicReportUploadRequest(
+  body: Record<string, unknown>,
+): Promise<Response> {
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
   if (!supabaseUrl) {
     throw new Error('VITE_SUPABASE_URL is not set')
@@ -126,15 +125,39 @@ export async function requestPublicReportUpload(
       ? { apikey: anonKey, Authorization: `Bearer ${anonKey}` }
       : {}),
   }
-  const res = await fetch(`${supabaseUrl}/functions/v1/public-report-upload`, {
+  return fetch(`${supabaseUrl}/functions/v1/public-report-upload`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ key, contentType }),
+    body: JSON.stringify(body),
+  })
+}
+
+async function publicReportUploadError(res: Response, fallback: string): Promise<Error> {
+  const payload = (await res.json().catch(() => ({}))) as { error?: string }
+  return new Error(payload.error || `${fallback}: ${res.status}`)
+}
+
+export async function requestPublicReportUpload(
+  key: string,
+  contentType = 'image/jpeg',
+  contentLength?: number,
+): Promise<SignedUpload> {
+  const res = await publicReportUploadRequest({
+    key,
+    contentType,
+    ...(typeof contentLength === 'number' ? { contentLength } : {}),
   })
   if (!res.ok) {
-    throw new Error(`Public signed URL request failed: ${res.status}`)
+    throw await publicReportUploadError(res, 'Public signed URL request failed')
   }
   return (await res.json()) as SignedUpload
+}
+
+export async function confirmPublicReportUpload(key: string): Promise<void> {
+  const res = await publicReportUploadRequest({ key, action: 'validate' })
+  if (!res.ok) {
+    throw await publicReportUploadError(res, 'Public report upload check failed')
+  }
 }
 
 /** Ask the edge function to delete the object in R2 (server-side). */

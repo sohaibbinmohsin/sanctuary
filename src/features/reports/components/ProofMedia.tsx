@@ -2,6 +2,10 @@ import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react'
 
 const knownVideoSrcs = new Set<string>()
 
+function looksLikeVideoSrc(src: string): boolean {
+  return /\.(mp4|webm|mov|m4v)(?:$|[?#])/i.test(src)
+}
+
 export type ProofMediaProps = {
   src: string
   alt: string
@@ -23,12 +27,12 @@ export function ProofMedia({
 }: ProofMediaProps) {
   const [displaySrc, setDisplaySrc] = useState(src)
   const [retried, setRetried] = useState(false)
-  const [asVideo, setAsVideo] = useState(() => knownVideoSrcs.has(src))
+  const [asVideo, setAsVideo] = useState(() => knownVideoSrcs.has(src) || looksLikeVideoSrc(src))
 
   useEffect(() => {
     setDisplaySrc(src)
     setRetried(false)
-    setAsVideo(knownVideoSrcs.has(src))
+    setAsVideo(knownVideoSrcs.has(src) || looksLikeVideoSrc(src))
   }, [src])
 
   if (asVideo) {

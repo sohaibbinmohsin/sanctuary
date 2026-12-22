@@ -1,12 +1,21 @@
 // Deno Supabase Edge Function — public signed R2 PUT URLs for anonymous rescue reports
-// Scoped strictly to `public/reports/<uuid>/<uuid>.jpg` and rate-limited by IP.
+// Scoped strictly to `public/reports/<uuid>/<uuid>.(jpg|mp4|webm|mov)` and rate-limited by IP.
 // Secrets: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_ENDPOINT, R2_PUBLIC_BASE_URL,
 //          SUPABASE_SERVICE_ROLE_KEY (rate-limit bucket)
 // Config: [functions.public-report-upload] verify_jwt = false
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1'
 import { consumeRateLimit } from '../_shared/rateLimit.ts'
-import { isAllowedPublicReportImageContentType } from '../_shared/publicReportImage.ts'
+import {
+  PUBLIC_REPORT_MAX_VIDEO_BYTES,
+  PUBLIC_REPORT_UNSUPPORTED_MEDIA_ERROR,
+  PUBLIC_REPORT_VIDEO_TOO_LARGE_ERROR,
+  inspectPublicReportMedia,
+  isAllowedPublicReportMedia,
+  isAllowedPublicReportVideoContentType,
+  publicReportKeyExtension,
+  publicReportObjectKeyPattern,
+} from '../_shared/publicReportImage.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -142,25 +151,20 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const rawBody = (await req.json()) as { key?: string; contentType?: string }
+    const rawBody = (await req.json()) as {
+      key?: string
+      contentType?: string
+      contentLength?: number
+      action?: string
+    }
     const publicKey = rawBody.key?.replace(/^\/+/, '') ?? ''
-    const publicReportKeyPattern =
-      /^public\/reports\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/i
-    if (!publicReportKeyPattern.test(publicKey)) {
+    if (!publicReportObjectKeyPattern.test(publicKey)) {
       return new Response(JSON.stringify({ error: 'Invalid public report key' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
-    if (!isAllowedPublicReportImageContentType(rawBody.contentType)) {
-      return new Response(
-        JSON.stringify({ error: 'Please attach a photo. Videos cannot be uploaded.' }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        },
-      )
-    }
+    const extension = publicReportKeyExtension(publicKey)
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
@@ -179,6 +183,51 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         })
       }
+    }
+
+    if (rawBody.action === 'validate') {
+      const publicBase = (Deno.env.get('R2_PUBLIC_BASE_URL') ?? '').replace(/\/$/, '')
+      const inspected = await inspectPublicReportMedia(publicKey, publicBase)
+      if (!inspected.ok) {
+        return new Response(JSON.stringify({ error: inspected.error }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+      if (extension === 'jpg' && inspected.kind !== 'image') {
+        return new Response(JSON.stringify({ error: PUBLIC_REPORT_UNSUPPORTED_MEDIA_ERROR }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+      if (extension !== 'jpg' && inspected.kind !== 'video') {
+        return new Response(JSON.stringify({ error: PUBLIC_REPORT_UNSUPPORTED_MEDIA_ERROR }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+      return new Response(JSON.stringify({ ok: true, kind: inspected.kind }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    if (!isAllowedPublicReportMedia(rawBody.contentType, extension)) {
+      return new Response(
+        JSON.stringify({ error: PUBLIC_REPORT_UNSUPPORTED_MEDIA_ERROR }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        },
+      )
+    }
+    if (
+      isAllowedPublicReportVideoContentType(rawBody.contentType) &&
+      (typeof rawBody.contentLength !== 'number' ||
+        rawBody.contentLength > PUBLIC_REPORT_MAX_VIDEO_BYTES)
+    ) {
+      return new Response(JSON.stringify({ error: PUBLIC_REPORT_VIDEO_TOO_LARGE_ERROR }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
     }
 
     const accessKeyId = Deno.env.get('R2_ACCESS_KEY_ID') ?? ''
