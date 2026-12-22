@@ -1,6 +1,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1'
 import { consumeRateLimit } from '../_shared/rateLimit.ts'
-import { publicReportPhotoIsImage } from '../_shared/publicReportImage.ts'
+import {
+  PUBLIC_REPORT_MAX_VIDEOS,
+  PUBLIC_REPORT_VIDEO_LIMIT_ERROR,
+  inspectPublicReportMedia,
+} from '../_shared/publicReportImage.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -109,16 +113,29 @@ Deno.serve(async (req) => {
       : []
 
     const publicBase = (Deno.env.get('R2_PUBLIC_BASE_URL') ?? '').replace(/\/$/, '')
+    let videoCount = 0
     for (const photoKey of photoKeys) {
-      const isImage = await publicReportPhotoIsImage(photoKey, publicBase)
-      if (!isImage) {
+      const inspected = await inspectPublicReportMedia(photoKey, publicBase)
+      if (!inspected.ok) {
         return new Response(
-          JSON.stringify({ error: 'Please attach a photo. Videos cannot be submitted.' }),
+          JSON.stringify({ error: inspected.error }),
           {
             status: 400,
             headers: { ...corsHeaders, 'Content-Type': 'application/json' },
           },
         )
+      }
+      if (inspected.kind === 'video') {
+        videoCount += 1
+        if (videoCount > PUBLIC_REPORT_MAX_VIDEOS) {
+          return new Response(
+            JSON.stringify({ error: PUBLIC_REPORT_VIDEO_LIMIT_ERROR }),
+            {
+              status: 400,
+              headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            },
+          )
+        }
       }
     }
 

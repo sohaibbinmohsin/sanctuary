@@ -17,6 +17,10 @@ import { requestCurrentPosition } from '@/features/reports/domain/coordinates'
 import { extractPhotoMetadata } from '@/features/reports/domain/exif'
 import { classifyReportPhoto } from '@/features/reports/domain/visionClassifier'
 import { isPublicReportImageFile } from '@/features/reports/domain/publicReportImage'
+import {
+  isPublicReportVideoFile,
+  validatePublicReportAttachment,
+} from '@/features/reports/domain/publicReportMedia'
 import type { ReportDraftState } from '@/features/reports/hooks/useReportDraft'
 import {
   type ReportLanguage,
@@ -123,21 +127,32 @@ export function PublicReportStepLocation({
     const files = e.target.files
     if (!files || files.length === 0) return
     const selected = Array.from(files)
-    const imageFiles = selected.filter((file) => isPublicReportImageFile(file))
-    const rejectedCount = selected.length - imageFiles.length
-    if (rejectedCount > 0) {
-      setPhotoError(t.photoOnlyError)
-    } else {
-      setPhotoError(null)
-    }
+    const remainingSlots = Math.max(0, 5 - photos.length)
     const items: PublicPhotoItem[] = []
-    for (const file of imageFiles) {
-      items.push({
+    const imageFiles: File[] = []
+    let firstError: string | null = null
+    const staged = [...photos]
+    for (const file of selected) {
+      if (items.length >= remainingSlots) break
+      const result = isPublicReportImageFile(file)
+        ? ({ ok: true, kind: 'photo' } as const)
+        : await validatePublicReportAttachment(file, staged)
+      if (!result.ok) {
+        if (!firstError) firstError = result.error
+        continue
+      }
+      const item = {
         id: crypto.randomUUID(),
         url: URL.createObjectURL(file),
         blob: file,
-      })
+      }
+      items.push(item)
+      staged.push(item)
+      if (isPublicReportImageFile(file)) {
+        imageFiles.push(file)
+      }
     }
+    setPhotoError(firstError)
     if (items.length > 0) {
       onAddPhotos(items)
     }
@@ -307,7 +322,7 @@ export function PublicReportStepLocation({
       <div className="public-report__field">
         <label className="public-report__label">{t.photosHeading}</label>
         <p className="public-report__hint">
-          At least 1 photo is required so rescue teams can assess the animal and severity.
+          {t.photosHint}
         </p>
         {photos.length > 0 ? (
           <div className="public-report__photo-grid">
@@ -317,9 +332,13 @@ export function PublicReportStepLocation({
                   type="button"
                   className="public-report__photo-preview-btn"
                   onClick={() => setLightboxPhotoUrl(item.url)}
-                  aria-label="Expand photo"
+                  aria-label={isPublicReportVideoFile(item.blob) ? 'Expand video' : 'Expand photo'}
                 >
-                  <img src={item.url} alt="Staged rescue photo" />
+                  {isPublicReportVideoFile(item.blob) ? (
+                    <video src={item.url} muted playsInline preload="metadata" />
+                  ) : (
+                    <img src={item.url} alt="Staged rescue photo" />
+                  )}
                 </button>
                 <button
                   type="button"
@@ -352,7 +371,7 @@ export function PublicReportStepLocation({
               type="button"
               className="public-report__photo-action-btn"
               onClick={() => galleryInputRef.current?.click()}
-              aria-label="Add photo from gallery"
+              aria-label="Add photo or video from gallery"
             >
               <ImageSquare size={18} weight="bold" aria-hidden />
               <span>{t.uploadPhoto}</span>
@@ -368,7 +387,7 @@ export function PublicReportStepLocation({
             <input
               ref={galleryInputRef}
               type="file"
-              accept="image/*"
+              accept="image/*,video/*"
               multiple
               className="public-report__file-hidden"
               onChange={handleFileChange}
@@ -383,11 +402,11 @@ export function PublicReportStepLocation({
         ) : null}
         {photos.length === 0 ? (
           <span className="public-report__error" style={{ fontSize: 'var(--text-xs)' }}>
-            Please attach at least 1 photo to continue.
+            {t.photosRequiredError}
           </span>
         ) : (
           <span className="public-report__valid-hint" style={{ fontSize: 'var(--text-xs)' }}>
-            <Check size={14} weight="bold" aria-hidden /> {photos.length} {photos.length === 1 ? 'photo' : 'photos'} attached
+            <Check size={14} weight="bold" aria-hidden /> {photos.length} {t.attachmentsCountLabel}
           </span>
         )}
       </div>
@@ -605,12 +624,22 @@ export function PublicReportStepLocation({
         >
           <X size={22} weight="bold" aria-hidden />
         </button>
-        <img
-          src={lightboxPhotoUrl}
-          alt="Staged rescue photo preview"
-          className="proof-viewer__img"
-          onClick={(e) => e.stopPropagation()}
-        />
+        {photos.find((item) => item.url === lightboxPhotoUrl && isPublicReportVideoFile(item.blob)) ? (
+          <video
+            src={lightboxPhotoUrl}
+            className="proof-viewer__img"
+            controls
+            playsInline
+            onClick={(e) => e.stopPropagation()}
+          />
+        ) : (
+          <img
+            src={lightboxPhotoUrl}
+            alt="Staged rescue photo preview"
+            className="proof-viewer__img"
+            onClick={(e) => e.stopPropagation()}
+          />
+        )}
       </div>
     ) : null}
     </>

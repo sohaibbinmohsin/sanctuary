@@ -85,7 +85,7 @@ describe('PublicReportStepLocation', () => {
     )
     const nextBtn = screen.getByRole('button', { name: /Continue to Contact/i })
     expect(nextBtn).toBeDisabled()
-    expect(screen.getByText(/Please attach at least 1 photo to continue/i)).toBeInTheDocument()
+    expect(screen.getByText(/Please attach at least 1 photo or video to continue/i)).toBeInTheDocument()
   })
 
   it('enables continue button when area is entered and at least one photo is attached', () => {
@@ -489,8 +489,12 @@ describe('PublicReportStepLocation', () => {
     expect(onNext).toHaveBeenCalledTimes(1)
   })
 
-  it('rejects a video file, does not stage it, and shows a clear photo-only error', () => {
+  it('stages a short video and still stages a photo', async () => {
     const onAddPhotos = vi.fn()
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(function (this: HTMLMediaElement) {
+      Object.defineProperty(this, 'duration', { configurable: true, value: 6 })
+      this.dispatchEvent(new Event('loadedmetadata'))
+    })
     render(
       <PublicReportStepLocation
         draft={INITIAL_DRAFT}
@@ -505,12 +509,43 @@ describe('PublicReportStepLocation', () => {
     const fileInput = document.querySelector('input[type="file"][multiple]') as HTMLInputElement
     const video = new File(['fake-video'], 'clip.mp4', { type: 'video/mp4' })
     fireEvent.change(fileInput, { target: { files: [video] } })
-    expect(onAddPhotos).not.toHaveBeenCalled()
-    expect(screen.getByText(/please choose a photo/i)).toBeInTheDocument()
-    expect(screen.getByText(/videos cannot be attached/i)).toBeInTheDocument()
+    await waitFor(() => {
+      expect(onAddPhotos).toHaveBeenCalledTimes(1)
+    })
+    expect(onAddPhotos.mock.calls[0]![0]).toHaveLength(1)
+
+    const photo = new File(['fake-image'], 'rescue.jpg', { type: 'image/jpeg' })
+    fireEvent.change(fileInput, { target: { files: [photo] } })
+    await waitFor(() => {
+      expect(onAddPhotos).toHaveBeenCalledTimes(2)
+    })
   })
 
-  it('still stages image files after a mixed selection and warns about the video', () => {
+  it('rejects a video longer than 30 seconds with a clear error', async () => {
+    const onAddPhotos = vi.fn()
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(function (this: HTMLMediaElement) {
+      Object.defineProperty(this, 'duration', { configurable: true, value: 31 })
+      this.dispatchEvent(new Event('loadedmetadata'))
+    })
+    render(
+      <PublicReportStepLocation
+        draft={INITIAL_DRAFT}
+        photos={[]}
+        onUpdate={vi.fn()}
+        onAddPhotos={onAddPhotos}
+        onRemovePhoto={vi.fn()}
+        onBack={vi.fn()}
+        onNext={vi.fn()}
+      />,
+    )
+    const fileInput = document.querySelector('input[type="file"][multiple]') as HTMLInputElement
+    const video = new File(['fake-video'], 'long.mp4', { type: 'video/mp4' })
+    fireEvent.change(fileInput, { target: { files: [video] } })
+    expect(await screen.findByText(/30 seconds or shorter/i)).toBeInTheDocument()
+    expect(onAddPhotos).not.toHaveBeenCalled()
+  })
+
+  it('rejects a video larger than 25 MB with a clear error', async () => {
     const onAddPhotos = vi.fn()
     render(
       <PublicReportStepLocation
@@ -524,11 +559,43 @@ describe('PublicReportStepLocation', () => {
       />,
     )
     const fileInput = document.querySelector('input[type="file"][multiple]') as HTMLInputElement
+    const video = new File(['fake-video'], 'big.mp4', { type: 'video/mp4' })
+    Object.defineProperty(video, 'size', { value: 25 * 1024 * 1024 + 1 })
+    fireEvent.change(fileInput, { target: { files: [video] } })
+    expect(await screen.findByText(/25 MB or smaller/i)).toBeInTheDocument()
+    expect(onAddPhotos).not.toHaveBeenCalled()
+  })
+
+  it('stages a photo beside a video and rejects a second video', async () => {
+    const onAddPhotos = vi.fn()
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(function (this: HTMLMediaElement) {
+      Object.defineProperty(this, 'duration', { configurable: true, value: 4 })
+      this.dispatchEvent(new Event('loadedmetadata'))
+    })
+    const existingVideo = {
+      id: 'v1',
+      url: 'blob:video',
+      blob: new File(['fake-video'], 'clip.mp4', { type: 'video/mp4' }),
+    }
+    render(
+      <PublicReportStepLocation
+        draft={INITIAL_DRAFT}
+        photos={[existingVideo]}
+        onUpdate={vi.fn()}
+        onAddPhotos={onAddPhotos}
+        onRemovePhoto={vi.fn()}
+        onBack={vi.fn()}
+        onNext={vi.fn()}
+      />,
+    )
+    const fileInput = document.querySelector('input[type="file"][multiple]') as HTMLInputElement
     const photo = new File(['fake-image'], 'rescue.jpg', { type: 'image/jpeg' })
-    const video = new File(['fake-video'], 'clip.mp4', { type: 'video/mp4' })
+    const video = new File(['fake-video'], 'second.mp4', { type: 'video/mp4' })
     fireEvent.change(fileInput, { target: { files: [photo, video] } })
-    expect(onAddPhotos).toHaveBeenCalledTimes(1)
+    await waitFor(() => {
+      expect(onAddPhotos).toHaveBeenCalledTimes(1)
+    })
     expect(onAddPhotos.mock.calls[0]![0]).toHaveLength(1)
-    expect(screen.getByText(/videos cannot be attached/i)).toBeInTheDocument()
+    expect(screen.getByText('You can attach at most 1 video.')).toBeInTheDocument()
   })
 })

@@ -138,9 +138,12 @@ export interface ReportTranslations {
   gpsCaptured: string
   captureGpsBtn: string
   photosHeading: string
+  photosHint: string
   uploadPhoto: string
   takePhoto: string
   photoOnlyError: string
+  photosRequiredError: string
+  attachmentsCountLabel: string
 
   // Step 3 Contact
   phoneLabel: string
@@ -284,10 +287,14 @@ export const TRANSLATIONS_EN: ReportTranslations = {
   gpsHint: 'Helps field rescue teams navigate directly to the animal in rural or unmapped areas.',
   gpsCaptured: 'GPS captured',
   captureGpsBtn: 'Share exact GPS location',
-  photosHeading: 'Photos of the animal or scene',
-  uploadPhoto: 'Add photo',
+  photosHeading: 'Photos or a short video of the animal or scene',
+  photosHint:
+    'At least 1 photo or video is required. You can attach up to 5 files, including at most 1 video of 30 seconds and 25 MB.',
+  uploadPhoto: 'Add photo or video',
   takePhoto: 'Take photo',
-  photoOnlyError: 'Please choose a photo. Videos cannot be attached to a case report.',
+  photoOnlyError: 'Please attach a photo or a short video.',
+  photosRequiredError: 'Please attach at least 1 photo or video to continue.',
+  attachmentsCountLabel: 'attached',
 
   phoneLabel: 'Mobile phone number',
   phonePlaceholder: '0300 1234567',
@@ -300,7 +307,7 @@ export const TRANSLATIONS_EN: ReportTranslations = {
   summaryCategory: 'Category',
   summaryAnimals: 'Animals',
   summaryLocation: 'Location',
-  summaryPhotos: 'Photos',
+  summaryPhotos: 'Photos and video',
   submitReportBtn: 'Submit Emergency Report',
   submittingBtn: 'Submitting report...',
   privacyPolicy: 'Privacy policy',
@@ -427,10 +434,14 @@ export const TRANSLATIONS_UR: ReportTranslations = {
   gpsHint: 'اختیاری۔ ریسکیو ٹیموں کی فوری رہنمائی کے لیے انتہائی مفید ہے۔',
   gpsCaptured: 'لوکیشن محفوظ ہوگئی',
   captureGpsBtn: 'موجودہ لوکیشن حاصل کریں',
-  photosHeading: 'تصاویر شامل کریں (زیادہ سے زیادہ 5)',
-  uploadPhoto: 'تصویر اپلوڈ کریں',
+  photosHeading: 'جانور یا جگہ کی تصاویر یا مختصر ویڈیو',
+  photosHint:
+    'کم از کم 1 تصویر یا ویڈیو ضروری ہے۔ زیادہ سے زیادہ 5 فائلیں، جن میں 1 ویڈیو 30 سیکنڈ اور 25 ایم بی تک ہو سکتی ہے۔',
+  uploadPhoto: 'تصویر یا ویڈیو شامل کریں',
   takePhoto: 'کیمرے سے تصویر لیں',
-  photoOnlyError: 'براہ کرم تصویر منتخب کریں۔ ویڈیو کیس رپورٹ میں شامل نہیں کی جا سکتی۔',
+  photoOnlyError: 'براہ کرم تصویر یا مختصر ویڈیو منتخب کریں۔',
+  photosRequiredError: 'جاری رکھنے کے لیے کم از کم 1 تصویر یا ویڈیو منسلک کریں۔',
+  attachmentsCountLabel: 'منسلک',
 
   phoneLabel: 'فون نمبر',
   phonePlaceholder: '0300 1234567',
@@ -443,7 +454,7 @@ export const TRANSLATIONS_UR: ReportTranslations = {
   summaryCategory: 'نوعیت',
   summaryAnimals: 'جانور',
   summaryLocation: 'مقام',
-  summaryPhotos: 'تصاویر',
+  summaryPhotos: 'تصاویر اور ویڈیو',
   submitReportBtn: 'ریسکیو رپورٹ درج کریں',
   submittingBtn: 'رپورٹ بھیجی جا رہی ہے...',
   privacyPolicy: 'رازداری کی پالیسی',

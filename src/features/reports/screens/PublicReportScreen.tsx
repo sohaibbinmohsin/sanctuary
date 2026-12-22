@@ -1,8 +1,13 @@
 import { useState, useEffect, useCallback, useRef, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Check, X } from '@phosphor-icons/react'
-import { requestPublicReportUpload } from '@/shared/lib/r2/upload'
+import { confirmPublicReportUpload, requestPublicReportUpload } from '@/shared/lib/r2/upload'
 import { preparePublicReportPhoto } from '@/features/reports/domain/publicReportImage'
+import {
+  isPublicReportVideoFile,
+  publicReportObjectExtension,
+  publicReportUploadContentType,
+} from '@/features/reports/domain/publicReportMedia'
 import {
   useReportDraft,
   INITIAL_DRAFT,
@@ -220,19 +225,27 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
         for (const item of photos) {
           if (!item.blob) continue
           try {
-            const compressed = await preparePublicReportPhoto(item.blob)
+            const isVideo = isPublicReportVideoFile(item.blob)
+            const payload = isVideo ? item.blob : await preparePublicReportPhoto(item.blob)
             const photoId = crypto.randomUUID()
-            const key = `public/reports/${draftUploadId}/${photoId}.jpg`
-            const { uploadUrl, publicUrl } = await requestPublicReportUpload(key, 'image/jpeg')
+            const ext = isVideo ? publicReportObjectExtension(item.blob) : 'jpg'
+            const contentType = publicReportUploadContentType(item.blob, isVideo ? 'video' : 'photo')
+            const key = `public/reports/${draftUploadId}/${photoId}.${ext}`
+            const { uploadUrl, publicUrl } = await requestPublicReportUpload(
+              key,
+              contentType,
+              payload.size,
+            )
             if (uploadUrl && !uploadUrl.includes('mock=upload')) {
               const put = await fetch(uploadUrl, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'image/jpeg' },
-                body: compressed,
+                headers: { 'Content-Type': contentType },
+                body: payload,
               })
               if (!put.ok) {
                 throw new Error(`Photo upload failed: ${put.status}`)
               }
+              await confirmPublicReportUpload(key)
             }
             uploadedPhotoKeys.push(publicUrl || key)
           } catch (photoErr) {
