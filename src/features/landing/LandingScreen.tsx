@@ -285,7 +285,7 @@ export function LandingScreen() {
               <div className="dossier__header-left">
                 <h3>Operational Network</h3>
               </div>
-              <div className="dossier__count">11 Active Partners</div>
+              <div className="dossier__count">12 Active Partners</div>
             </div>
 
             <div className="dossier__list">
@@ -688,6 +688,43 @@ export function LandingScreen() {
                   <a
                     className="dossier__btn"
                     href="https://www.instagram.com/vetscareclub/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>Follow work</span>
+                    <ArrowSquareOut size={14} weight="bold" aria-hidden />
+                  </a>
+                </div>
+              </article>
+
+              <article className="dossier__row">
+                <div className="dossier__index">12</div>
+                <div className="dossier__org">
+                  <div className="dossier__logo">
+                    <img
+                      src="/partners/partner-zaws-bzu.png"
+                      alt="Zakariyan Animal Welfare Society logo"
+                      width={44}
+                      height={44}
+                      loading="lazy"
+                    />
+                  </div>
+                  <div className="dossier__org-info">
+                    <h4>Zakariyan Animal Welfare Society (ZAWS)</h4>
+                    <div className="dossier__org-meta">
+                      <span className="scope-tag">Campus</span>
+                      <span>BZU Multan</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="dossier__desc">
+                  Student animal welfare society at Bahauddin Zakariya University in Multan, running
+                  feeding, vaccination, and awareness work for campus and street animals.
+                </div>
+                <div className="dossier__action">
+                  <a
+                    className="dossier__btn"
+                    href="https://www.instagram.com/zawsociety.bzu/"
                     target="_blank"
                     rel="noopener noreferrer"
                   >
