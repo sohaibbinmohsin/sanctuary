@@ -165,7 +165,7 @@ export function PublicShelterScreen({
   if (state.status === 'loading') {
     return (
       <div className="public-shelter public-shelter--loading">
-        <AnimalLoader label="Loading shelter page…" />
+        <AnimalLoader label="Loading…" />
       </div>
     )
   }

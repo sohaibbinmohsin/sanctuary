@@ -1,8 +1,18 @@
+import type { ReactElement } from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi } from 'vitest'
 import { PublicReportStepContact } from '@/features/reports/components/public/PublicReportStepContact'
 import { INITIAL_DRAFT } from '@/features/reports/hooks/useReportDraft'
 import type { PublicPhotoItem } from '@/features/reports/components/public/PublicReportStepLocation'
+
+function renderContact(ui: ReactElement) {
+  const result = render(<MemoryRouter>{ui}</MemoryRouter>)
+  return {
+    ...result,
+    rerender: (next: ReactElement) => result.rerender(<MemoryRouter>{next}</MemoryRouter>),
+  }
+}
 
 describe('PublicReportStepContact', () => {
   const dummyPhotos: PublicPhotoItem[] = [
@@ -11,7 +21,7 @@ describe('PublicReportStepContact', () => {
   ]
 
   it('renders phone input and optional CNIC', () => {
-    render(
+    renderContact(
       <PublicReportStepContact
         draft={INITIAL_DRAFT}
         photos={[]}
@@ -30,7 +40,7 @@ describe('PublicReportStepContact', () => {
 
   it('validates phone number format', () => {
     const onUpdate = vi.fn()
-    render(
+    renderContact(
       <PublicReportStepContact
         draft={INITIAL_DRAFT}
         photos={[]}
@@ -48,7 +58,7 @@ describe('PublicReportStepContact', () => {
 
   it('formats phone number on change', () => {
     const onUpdate = vi.fn()
-    render(
+    renderContact(
       <PublicReportStepContact
         draft={INITIAL_DRAFT}
         photos={[]}
@@ -66,7 +76,7 @@ describe('PublicReportStepContact', () => {
 
   it('formats CNIC on change', () => {
     const onUpdate = vi.fn()
-    render(
+    renderContact(
       <PublicReportStepContact
         draft={INITIAL_DRAFT}
         photos={[]}
@@ -84,7 +94,7 @@ describe('PublicReportStepContact', () => {
 
   it('updates reporter name on change', () => {
     const onUpdate = vi.fn()
-    render(
+    renderContact(
       <PublicReportStepContact
         draft={INITIAL_DRAFT}
         photos={[]}
@@ -102,7 +112,7 @@ describe('PublicReportStepContact', () => {
 
   it('toggles remember profile checkbox', () => {
     const onUpdate = vi.fn()
-    render(
+    renderContact(
       <PublicReportStepContact
         draft={{ ...INITIAL_DRAFT, rememberProfile: true }}
         photos={[]}
@@ -122,7 +132,7 @@ describe('PublicReportStepContact', () => {
   })
 
   it('shows valid hint when phone is valid and displays error hint when phone is invalid', () => {
-    const { rerender } = render(
+    const { rerender } = renderContact(
       <PublicReportStepContact
         draft={{ ...INITIAL_DRAFT, reporterPhone: '0300 1234567' }}
         photos={[]}
@@ -150,7 +160,7 @@ describe('PublicReportStepContact', () => {
   })
 
   it('shows valid hint when CNIC is valid and displays error hint when CNIC is invalid', () => {
-    const { rerender } = render(
+    const { rerender } = renderContact(
       <PublicReportStepContact
         draft={{ ...INITIAL_DRAFT, reporterPhone: '0300 1234567', reporterCnic: '42101-1234567-1' }}
         photos={[]}
@@ -178,7 +188,7 @@ describe('PublicReportStepContact', () => {
   })
 
   it('disables submit button when phone is empty or invalid', () => {
-    const { rerender } = render(
+    const { rerender } = renderContact(
       <PublicReportStepContact
         draft={{ ...INITIAL_DRAFT, reporterPhone: '' }}
         photos={[]}
@@ -207,7 +217,7 @@ describe('PublicReportStepContact', () => {
   })
 
   it('disables submit button when CNIC is invalid', () => {
-    render(
+    renderContact(
       <PublicReportStepContact
         draft={{ ...INITIAL_DRAFT, reporterPhone: '0300 1234567', reporterCnic: '42101' }}
         photos={[]}
@@ -223,7 +233,7 @@ describe('PublicReportStepContact', () => {
   })
 
   it('disables submit button when name or CNIC is empty', () => {
-    const { rerender } = render(
+    const { rerender } = renderContact(
       <PublicReportStepContact
         draft={{ ...INITIAL_DRAFT, reporterPhone: '0300 1234567', reporterName: '', reporterCnic: '42101-1234567-1' }}
         photos={[]}
@@ -253,7 +263,7 @@ describe('PublicReportStepContact', () => {
 
   it('enables submit button and calls onSubmit when valid', () => {
     const onSubmit = vi.fn()
-    render(
+    renderContact(
       <PublicReportStepContact
         draft={{
           ...INITIAL_DRAFT,
@@ -279,7 +289,7 @@ describe('PublicReportStepContact', () => {
 
   it('passes honeypot trap value to onSubmit when filled by bot', () => {
     const onSubmit = vi.fn()
-    const { container } = render(
+    const { container } = renderContact(
       <PublicReportStepContact
         draft={{
           ...INITIAL_DRAFT,
@@ -308,7 +318,7 @@ describe('PublicReportStepContact', () => {
 
   it('handles back button click and submitting disabled state', () => {
     const onBack = vi.fn()
-    const { rerender } = render(
+    const { rerender } = renderContact(
       <PublicReportStepContact
         draft={{ ...INITIAL_DRAFT, reporterPhone: '0300 1234567' }}
         photos={[]}
@@ -339,7 +349,7 @@ describe('PublicReportStepContact', () => {
   })
 
   it('displays error banner if error message is present', () => {
-    render(
+    renderContact(
       <PublicReportStepContact
         draft={{ ...INITIAL_DRAFT, reporterPhone: '0300 1234567' }}
         photos={[]}
@@ -363,7 +373,7 @@ describe('PublicReportStepContact', () => {
       locationArea: 'Clifton Block 4',
       locationLandmark: 'Near Boat Basin',
     }
-    render(
+    renderContact(
       <PublicReportStepContact
         draft={draft}
         photos={dummyPhotos}
@@ -393,7 +403,7 @@ describe('PublicReportStepContact', () => {
       locationArea: 'Anarkali',
       locationLandmark: '',
     }
-    const { rerender } = render(
+    const { rerender } = renderContact(
       <PublicReportStepContact
         draft={birdDraft}
         photos={[]}
@@ -430,8 +440,24 @@ describe('PublicReportStepContact', () => {
     expect(screen.getByText('Goat · 2')).toBeInTheDocument()
   })
 
+  it('links to the privacy policy and terms of use', () => {
+    renderContact(
+        <PublicReportStepContact
+          draft={INITIAL_DRAFT}
+          photos={[]}
+          submitting={false}
+          error={null}
+          onUpdate={vi.fn()}
+          onBack={vi.fn()}
+          onSubmit={vi.fn()}
+        />
+    )
+    expect(screen.getByRole('link', { name: /privacy policy/i })).toHaveAttribute('href', '/privacy')
+    expect(screen.getByRole('link', { name: /terms of use/i })).toHaveAttribute('href', '/terms')
+  })
+
   it('contains strictly zero em-dashes', () => {
-    const { container } = render(
+    const { container } = renderContact(
       <PublicReportStepContact
         draft={{
           ...INITIAL_DRAFT,
@@ -452,7 +478,7 @@ describe('PublicReportStepContact', () => {
   })
 
   it('renders phone and cnic inputs with dir=ltr attribute to prevent RTL number reversal', () => {
-    render(
+    renderContact(
       <PublicReportStepContact
         draft={INITIAL_DRAFT}
         photos={[]}

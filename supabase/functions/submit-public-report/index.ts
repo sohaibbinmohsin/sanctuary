@@ -1,5 +1,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1'
 import { consumeRateLimit } from '../_shared/rateLimit.ts'
+import {
+  PUBLIC_REPORT_MAX_VIDEOS,
+  PUBLIC_REPORT_VIDEO_LIMIT_ERROR,
+  inspectPublicReportMedia,
+} from '../_shared/publicReportImage.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -101,6 +106,39 @@ Deno.serve(async (req) => {
       )
     }
 
+    const photoKeys = Array.isArray(body.photoKeys)
+      ? body.photoKeys
+          .filter((k): k is string => typeof k === 'string' && k.trim().length > 0)
+          .slice(0, 5)
+      : []
+
+    const publicBase = (Deno.env.get('R2_PUBLIC_BASE_URL') ?? '').replace(/\/$/, '')
+    let videoCount = 0
+    for (const photoKey of photoKeys) {
+      const inspected = await inspectPublicReportMedia(photoKey, publicBase)
+      if (!inspected.ok) {
+        return new Response(
+          JSON.stringify({ error: inspected.error }),
+          {
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          },
+        )
+      }
+      if (inspected.kind === 'video') {
+        videoCount += 1
+        if (videoCount > PUBLIC_REPORT_MAX_VIDEOS) {
+          return new Response(
+            JSON.stringify({ error: PUBLIC_REPORT_VIDEO_LIMIT_ERROR }),
+            {
+              status: 400,
+              headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            },
+          )
+        }
+      }
+    }
+
     const formattedCnic = `${cnicDigits.slice(0, 5)}-${cnicDigits.slice(5, 12)}-${cnicDigits.slice(12)}`
     const category = body.category === 'cruelty' ? 'cruelty' : 'emergency'
     const species = (body.species ?? '').trim() || 'Unspecified'
@@ -167,12 +205,6 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
-
-    const photoKeys = Array.isArray(body.photoKeys)
-      ? body.photoKeys
-          .filter((k): k is string => typeof k === 'string' && k.trim().length > 0)
-          .slice(0, 5)
-      : []
 
     if (photoKeys.length > 0) {
       const { error: photoInsertErr } = await admin.from('report_photos').insert(

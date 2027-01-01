@@ -284,4 +284,98 @@ describe('AppShell Module Navigation', () => {
     const mohsin = footer?.querySelector('.app-sidebar__mohsin')
     expect(mohsin).not.toBeNull()
   })
+
+  it('shows Donors beside Ledger only when the donors module is on, with no Finances label', () => {
+    vi.spyOn(useCurrentMemberModule, 'useCurrentMember').mockReturnValue({
+      loading: false,
+      member: {
+        id: 'mem-1',
+        orgId: 'org-1',
+        userId: 'user-1',
+        role: 'admin',
+        orgName: 'Full Org',
+        orgInitials: 'FO',
+        orgLogoR2Key: null,
+        publicEnabled: false,
+        publicSlug: null,
+        setupCompleted: true,
+        currency: 'PKR',
+        enabledModules: new Set(['ledger', 'donors']),
+        hasModule: (m) => m === 'ledger' || m === 'donors',
+      },
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/donors']}>
+        <AppShell />
+      </MemoryRouter>,
+    )
+
+    const nav = screen.getByRole('navigation')
+    expect(within(nav).getByText('Ledger')).toBeInTheDocument()
+    expect(within(nav).getByText('Donors')).toBeInTheDocument()
+    expect(within(nav).queryByText('Finances')).toBeNull()
+    const hrefs = [...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+    expect(hrefs.indexOf('/donors')).toBe(hrefs.indexOf('/ledger') + 1)
+  })
+
+  it('hides Donors in the sidebar when the module is off and still opens /donors', () => {
+    vi.spyOn(useCurrentMemberModule, 'useCurrentMember').mockReturnValue({
+      loading: false,
+      member: {
+        id: 'mem-1',
+        orgId: 'org-1',
+        userId: 'user-1',
+        role: 'admin',
+        orgName: 'Ledger Org',
+        orgInitials: 'LO',
+        orgLogoR2Key: null,
+        publicEnabled: false,
+        publicSlug: null,
+        setupCompleted: true,
+        currency: 'PKR',
+        enabledModules: new Set(['ledger']),
+        hasModule: (m) => m === 'ledger',
+      },
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/donors']}>
+        <AppShell />
+      </MemoryRouter>,
+    )
+
+    const nav = screen.getByRole('navigation')
+    expect(within(nav).queryByText('Donors')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'Donors' })).toBeInTheDocument()
+  })
+
+  it('does not use Donors as the fallback landing route', () => {
+    vi.spyOn(useCurrentMemberModule, 'useCurrentMember').mockReturnValue({
+      loading: false,
+      member: {
+        id: 'mem-1',
+        orgId: 'org-1',
+        userId: 'user-1',
+        role: 'admin',
+        orgName: 'Donors Org',
+        orgInitials: 'DO',
+        orgLogoR2Key: null,
+        publicEnabled: false,
+        publicSlug: null,
+        setupCompleted: true,
+        currency: 'PKR',
+        enabledModules: new Set(['donors']),
+        hasModule: (m) => m === 'donors',
+      },
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AppShell />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
+  })
 })

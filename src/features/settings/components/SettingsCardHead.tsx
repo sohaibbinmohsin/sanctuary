@@ -36,7 +36,7 @@ export function SettingsCardHead({
 
 type CatalogGroup = {
   label: string
-  items: { id: string; name: string }[]
+  items: { id: string; name: string; hidden?: boolean }[]
 }
 
 export function SettingsCatalog({
@@ -58,7 +58,14 @@ export function SettingsCatalog({
           <p className="settings-group__label">{group.label}</p>
           <ul className="settings-group__items">
             {group.items.map((item) => (
-              <li key={item.id} className="settings-group__item">
+              <li
+                key={item.id}
+                className={
+                  item.hidden
+                    ? 'settings-group__item settings-group__item--hidden'
+                    : 'settings-group__item'
+                }
+              >
                 {item.name}
               </li>
             ))}

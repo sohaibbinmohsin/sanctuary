@@ -7,6 +7,9 @@ import { LandingScreen } from '@/features/landing/LandingScreen'
 import { PublicShelterScreen } from '@/features/public/screens/PublicShelterScreen'
 import { PublicReportScreen } from '@/features/reports/screens/PublicReportScreen'
 import { PublicReportTrackScreen } from '@/features/reports/screens/PublicReportTrackScreen'
+import { PrivacyScreen } from '@/features/legal/screens/PrivacyScreen'
+import { TermsScreen } from '@/features/legal/screens/TermsScreen'
+import { PublicLossReportScreen } from '@/features/reports/screens/PublicLossReportScreen'
 import { isPlaygroundPath } from '@/features/playground/mode'
 import { isReservedPublicSlug } from '@/shared/lib/public/slug'
 import { supabase, supabaseConfigured } from '@/shared/lib/supabase'
@@ -18,9 +21,12 @@ const playground = isPlaygroundPath(window.location.pathname)
 const APP_ROOTS = new Set([
   '',
   'report',
+  'privacy',
+  'terms',
   'reports',
   'animals',
   'ledger',
+  'donors',
   'dashboard',
   'settings',
   'checklist',
@@ -104,6 +110,18 @@ export default function App() {
                 }
               />
               <Route path="/report/track/:reportNumber" element={<PublicReportTrackScreen />} />
+              <Route path="/privacy" element={<PrivacyScreen />} />
+              <Route path="/terms" element={<TermsScreen />} />
+              <Route
+                path="/report/loss"
+                element={
+                  <>
+                    <AppShell />
+                    <PublicLossReportScreen />
+                  </>
+                }
+              />
+              <Route path="/report/loss/received/:reportNumber" element={<Navigate to="/report/loss" replace />} />
               <Route path="/*" element={<PublicSlugOrApp />} />
             </Routes>
           ) : (
@@ -123,6 +141,18 @@ export default function App() {
                 }
               />
               <Route path="/report/track/:reportNumber" element={<PublicReportTrackScreen />} />
+              <Route path="/privacy" element={<PrivacyScreen />} />
+              <Route path="/terms" element={<TermsScreen />} />
+              <Route
+                path="/report/loss"
+                element={
+                  <>
+                    <LandingScreen />
+                    <PublicLossReportScreen />
+                  </>
+                }
+              />
+              <Route path="/report/loss/received/:reportNumber" element={<Navigate to="/report/loss" replace />} />
               <Route path="/:slug" element={<PublicShelterScreen />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

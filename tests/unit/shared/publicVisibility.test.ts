@@ -224,4 +224,17 @@ describe('buildPublicShelterDto', () => {
     expect(dto.animals[0]).toMatchObject({ ageYears: 2, ageMonths: 6 })
     expect(dto.animals[0]).not.toHaveProperty('sterilized')
   })
+
+  it('public ledger DTO has no donor name, type, amount, or month fields', () => {
+    const dto = buildPublicShelterDto(base)
+    const row = dto.ledger[0]!
+    expect(row).not.toHaveProperty('donorId')
+    expect(row).not.toHaveProperty('donor_id')
+    expect(row).not.toHaveProperty('donorName')
+    expect(row).not.toHaveProperty('display_name')
+    expect(row).not.toHaveProperty('membershipType')
+    expect(row).not.toHaveProperty('monthlyAmountCents')
+    expect(row).not.toHaveProperty('receivedMonths')
+    expect(dto.ledger[0]!.notes).toBeNull()
+  })
 })

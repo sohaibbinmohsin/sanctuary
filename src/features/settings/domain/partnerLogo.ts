@@ -91,8 +91,15 @@ export async function ensurePartnerLogoCached(
   if (!navigator.onLine) return null
 
   try {
-    const res = await fetch(url)
-    if (!res.ok) return null
+    let res = await fetch(url, { cache: 'no-store', mode: 'cors' }).catch(() => null)
+    if (!res || !res.ok) {
+      if (typeof window !== 'undefined' && url.startsWith('https://')) {
+        res = await fetch(`/api/media-proxy?url=${encodeURIComponent(url)}`, {
+          cache: 'no-store',
+        }).catch(() => null)
+      }
+    }
+    if (!res || !res.ok) return null
     const blob = await res.blob()
     await storeLocalPartnerLogo(orgId, blob)
     return blob

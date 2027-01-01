@@ -9,6 +9,7 @@ import {
   listStatuses,
   renameStatus,
   reorderStatuses,
+  unarchiveStatus,
   type AnimalStatus,
 } from '@/features/statuses/domain/statuses'
 import {
@@ -22,18 +23,22 @@ import {
   listLedgerCategories,
   renameLedgerCategory,
   setLedgerCategoryDirection,
+  unarchiveLedgerCategory,
   type CurrencyCode,
   type LedgerDirection,
 } from '@/features/ledger/domain/ledger'
-import type { LedgerCategoryRecord } from '@/features/sync/powersync/schema'
-import { useCurrentMember } from '@/shared/hooks/useCurrentMember'
-import { animalsToCsv, ledgerToCsv, treatmentsToCsv } from '@/shared/lib/export/csv'
-import { buildExportZip } from '@/shared/lib/export/zipImages'
+import type {
+  LedgerCategoryRecord,
+  MembershipTypeRecord,
+} from '@/features/sync/powersync/schema'
 import {
-  getLocalPhoto,
-  listPhotosForAnimal,
-} from '@/features/photos/domain/photos'
-import { publicPhotoUrl } from '@/shared/lib/r2/upload'
+  archiveMembershipType,
+  createMembershipType,
+  listMembershipTypes,
+  renameMembershipType,
+  unarchiveMembershipType,
+} from '@/features/donors/domain/membershipTypes'
+import { useCurrentMember } from '@/shared/hooks/useCurrentMember'
 import {
   clearPartnerLogo,
   ensurePartnerLogoCached,
@@ -72,15 +77,20 @@ export function SettingsScreen() {
   const confirm = useConfirm()
   const [statuses, setStatuses] = useState<AnimalStatus[]>([])
   const [categories, setCategories] = useState<LedgerCategoryRecord[]>([])
+  const [membershipTypes, setMembershipTypes] = useState<MembershipTypeRecord[]>(
+    [],
+  )
   const [newStatus, setNewStatus] = useState('')
   const [newStatusInCare, setNewStatusInCare] = useState<'1' | '0'>('1')
   const [newCategory, setNewCategory] = useState('')
   const [newCategoryDirection, setNewCategoryDirection] =
     useState<LedgerDirection>('out')
-  const [exportBusy, setExportBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
+  const [newMembershipType, setNewMembershipType] = useState('')
   const [statusError, setStatusError] = useState<string | null>(null)
   const [categoryError, setCategoryError] = useState<string | null>(null)
+  const [membershipTypeError, setMembershipTypeError] = useState<string | null>(
+    null,
+  )
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [logoBusy, setLogoBusy] = useState(false)
   const [logoError, setLogoError] = useState<string | null>(null)
@@ -102,6 +112,7 @@ export function SettingsScreen() {
   const [editingBranding, setEditingBranding] = useState(false)
   const [editingStatuses, setEditingStatuses] = useState(false)
   const [editingCategories, setEditingCategories] = useState(false)
+  const [editingMembershipTypes, setEditingMembershipTypes] = useState(false)
 
   const { data: orgRows } = useQuery<{
     logo_r2_key: string | null
@@ -129,6 +140,7 @@ export function SettingsScreen() {
     if (!db || !member) return
     setStatuses(await listStatuses(db, member.orgId, true))
     setCategories(await listLedgerCategories(db, member.orgId, true))
+    setMembershipTypes(await listMembershipTypes(db, member.orgId, true))
   }
 
   useEffect(() => {
@@ -417,127 +429,7 @@ export function SettingsScreen() {
     }
   }
 
-  async function exportData() {
-    if (!db || !member) return
-    setExportBusy(true)
-    setMessage(null)
-    try {
-      const animals = await db.getAll<{
-        id: string
-        shelter_code: string
-        name: string | null
-        species: string
-        sex: string | null
-        markings: string | null
-        intake_date: string
-        notes: string | null
-        status_label: string | null
-      }>(
-        `SELECT a.*, s.label as status_label
-         FROM animals a
-         LEFT JOIN animal_statuses s ON s.id = a.status_id
-         WHERE a.org_id = ?`,
-        [member.orgId],
-      )
-
-      const treatments = await db.getAll<{
-        shelter_code: string | null
-        treated_at: string
-        treatment_type: string
-        notes: string | null
-      }>(
-        `SELECT a.shelter_code, t.treated_at, t.treatment_type, t.notes
-         FROM treatments t
-         LEFT JOIN animals a ON a.id = t.animal_id
-         WHERE t.org_id = ?`,
-        [member.orgId],
-      )
-
-      const ledger = await db.getAll<{
-        entry_date: string
-        direction: string
-        category: string | null
-        amount_cents: number
-        currency: string | null
-        notes: string | null
-        shelter_code: string | null
-      }>(
-        `SELECT e.entry_date, e.direction, c.label as category, e.amount_cents, e.currency, e.notes, a.shelter_code
-         FROM ledger_entries e
-         LEFT JOIN ledger_categories c ON c.id = e.category_id
-         LEFT JOIN animals a ON a.id = e.animal_id
-         WHERE e.org_id = ?`,
-        [member.orgId],
-      )
-
-      const images: { name: string; blob: Blob }[] = []
-      for (const animal of animals) {
-        const photos = await listPhotosForAnimal(db, animal.id)
-        for (const photo of photos) {
-          let blob = await getLocalPhoto(photo.id)
-          if (!blob && photo.r2_key) {
-            const url = publicPhotoUrl(photo.r2_key)
-            if (url) {
-              try {
-                const res = await fetch(url)
-                if (res.ok) blob = await res.blob()
-              } catch (err) {
-                console.warn('Skip missing image', photo.id, err)
-              }
-            }
-          }
-          if (blob) {
-            images.push({
-              name: `${animal.shelter_code}-${photo.id}.jpg`,
-              blob,
-            })
-          } else {
-            console.warn('Skip missing image', photo.id)
-          }
-        }
-      }
-
-      const zip = await buildExportZip({
-        csvFiles: [
-          {
-            name: 'animals.csv',
-            content: animalsToCsv(
-              animals.map((a) => ({
-                shelter_code: a.shelter_code,
-                name: a.name,
-                species: a.species,
-                sex: a.sex,
-                markings: a.markings,
-                status: a.status_label,
-                intake_date: a.intake_date,
-                notes: a.notes,
-              })),
-            ),
-          },
-          { name: 'treatments.csv', content: treatmentsToCsv(treatments) },
-          { name: 'ledger.csv', content: ledgerToCsv(ledger) },
-        ],
-        images,
-      })
-
-      const date = new Date().toISOString().slice(0, 10)
-      const url = URL.createObjectURL(zip)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `sanctuary-export-${date}.zip`
-      a.click()
-      URL.revokeObjectURL(url)
-      setMessage('Your records downloaded.')
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Download failed. Try again.')
-    } finally {
-      setExportBusy(false)
-    }
-  }
-
   const playground = isPlaygroundMode()
-  const activeStatuses = statuses.filter((s) => !s.archived)
-  const activeCategories = categories.filter((c) => !c.archived)
   const partnerDisplayName = partnerName.trim()
   const partnerMark = (
     member?.orgInitials ||
@@ -903,6 +795,13 @@ export function SettingsScreen() {
                 await reload()
               })()
             }}
+            onUnhide={(s) => {
+              if (!db) return
+              void (async () => {
+                await unarchiveStatus(db, s.id)
+                await reload()
+              })()
+            }}
           />
             </>
           ) : (
@@ -911,15 +810,23 @@ export function SettingsScreen() {
               groups={[
                 {
                   label: 'In care',
-                  items: activeStatuses
+                  items: statuses
                     .filter((s) => s.counts_as_in_care)
-                    .map((s) => ({ id: s.id, name: s.label })),
+                    .map((s) => ({
+                      id: s.id,
+                      name: s.label,
+                      hidden: Boolean(s.archived),
+                    })),
                 },
                 {
                   label: 'Not in care',
-                  items: activeStatuses
+                  items: statuses
                     .filter((s) => !s.counts_as_in_care)
-                    .map((s) => ({ id: s.id, name: s.label })),
+                    .map((s) => ({
+                      id: s.id,
+                      name: s.label,
+                      hidden: Boolean(s.archived),
+                    })),
                 },
               ]}
             />
@@ -993,12 +900,18 @@ export function SettingsScreen() {
                   ) : null}
                 </form>
                 <div>
-                  {categories
-                    .filter((c) => !c.archived)
-                    .map((c) => (
-                      <div className="list-item row" key={c.id}>
+                  {categories.map((c) => {
+                    const hidden = Boolean(c.archived)
+                    return (
+                      <div
+                        className={
+                          hidden ? 'list-item row list-item--hidden' : 'list-item row'
+                        }
+                        key={c.id}
+                      >
                         <input
                           value={c.label ?? ''}
+                          disabled={hidden}
                           onChange={(e) => {
                             const label = e.target.value
                             setCategories((prev) =>
@@ -1018,6 +931,7 @@ export function SettingsScreen() {
                           <SelectField
                             label="Direction"
                             hideLabel
+                            disabled={hidden}
                             value={(c.direction as LedgerDirection) ?? 'out'}
                             options={[
                               { value: 'in', label: 'Money in' },
@@ -1035,28 +949,45 @@ export function SettingsScreen() {
                             }}
                           />
                         </div>
-                        <Button
-                          type="button"
-                          variant="danger-ghost"
-                          onClick={() => {
-                            if (!db) return
-                            void (async () => {
-                              const ok = await confirm({
-                                title: `Hide “${c.label}”?`,
-                                body: 'It will no longer show when adding ledger entries.',
-                                confirmLabel: 'Hide category',
-                                tone: 'danger',
-                              })
-                              if (!ok) return
-                              await archiveLedgerCategory(db, c.id)
-                              await reload()
-                            })()
-                          }}
-                        >
-                          Hide
-                        </Button>
+                        {hidden ? (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => {
+                              if (!db) return
+                              void (async () => {
+                                await unarchiveLedgerCategory(db, c.id)
+                                await reload()
+                              })()
+                            }}
+                          >
+                            Unhide
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="danger-ghost"
+                            onClick={() => {
+                              if (!db) return
+                              void (async () => {
+                                const ok = await confirm({
+                                  title: `Hide “${c.label}”?`,
+                                  body: 'It will no longer show when adding ledger entries.',
+                                  confirmLabel: 'Hide category',
+                                  tone: 'danger',
+                                })
+                                if (!ok) return
+                                await archiveLedgerCategory(db, c.id)
+                                await reload()
+                              })()
+                            }}
+                          >
+                            Hide
+                          </Button>
+                        )}
                       </div>
-                    ))}
+                    )
+                  })}
                 </div>
               </div>
             </div>
@@ -1075,20 +1006,169 @@ export function SettingsScreen() {
                 },
                 {
                   label: 'Money in',
-                  items: activeCategories
+                  items: categories
                     .filter((c) => c.direction === 'in')
-                    .map((c) => ({ id: c.id, name: c.label ?? 'Category' })),
+                    .map((c) => ({
+                      id: c.id,
+                      name: c.label ?? 'Category',
+                      hidden: Boolean(c.archived),
+                    })),
                 },
                 {
                   label: 'Money out',
-                  items: activeCategories
+                  items: categories
                     .filter((c) => c.direction !== 'in')
-                    .map((c) => ({ id: c.id, name: c.label ?? 'Category' })),
+                    .map((c) => ({
+                      id: c.id,
+                      name: c.label ?? 'Category',
+                      hidden: Boolean(c.archived),
+                    })),
                 },
               ]}
             />
           )}
         </div>
+        )}
+
+        {(playground || member?.hasModule('donors')) && (
+          <div className="panel stack">
+            <SettingsCardHead
+              title="Membership types"
+              description={
+                editingMembershipTypes
+                  ? 'Labels for monthly donor commitments.'
+                  : 'Membership type labels.'
+              }
+              editing={editingMembershipTypes}
+              onToggle={() => setEditingMembershipTypes((open) => !open)}
+            />
+            {editingMembershipTypes ? (
+              <div className="stack">
+                <form
+                  className="stack"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (!db || !member || !newMembershipType.trim()) return
+                    setMembershipTypeError(null)
+                    void createMembershipType(db, {
+                      orgId: member.orgId,
+                      label: newMembershipType,
+                    })
+                      .then(async () => {
+                        setNewMembershipType('')
+                        await reload()
+                      })
+                      .catch((err) => {
+                        setMembershipTypeError(
+                          err instanceof Error
+                            ? err.message
+                            : 'Could not add type.',
+                        )
+                      })
+                  }}
+                >
+                  <div className="row">
+                    <input
+                      placeholder="New membership type"
+                      value={newMembershipType}
+                      onChange={(e) => {
+                        setNewMembershipType(e.target.value)
+                        if (membershipTypeError) setMembershipTypeError(null)
+                      }}
+                      aria-label="New membership type"
+                      style={{ flex: 1, minWidth: '8rem' }}
+                    />
+                    <Button type="submit" variant="secondary">
+                      Add
+                    </Button>
+                  </div>
+                  {membershipTypeError ? (
+                    <p className="form-error">{membershipTypeError}</p>
+                  ) : null}
+                </form>
+                {membershipTypes.map((t) => {
+                  const hidden = Boolean(t.archived)
+                  return (
+                    <div
+                      className={
+                        hidden ? 'list-item row list-item--hidden' : 'list-item row'
+                      }
+                      key={t.id}
+                    >
+                      <input
+                        value={t.label ?? ''}
+                        disabled={hidden}
+                        onChange={(e) => {
+                          const label = e.target.value
+                          setMembershipTypes((prev) =>
+                            prev.map((x) =>
+                              x.id === t.id ? { ...x, label } : x,
+                            ),
+                          )
+                        }}
+                        onBlur={(e) => {
+                          if (!db) return
+                          void renameMembershipType(db, t.id, e.target.value)
+                        }}
+                        aria-label="Membership type name"
+                        style={{ flex: 1, minWidth: '6rem' }}
+                      />
+                      {hidden ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => {
+                            if (!db) return
+                            void (async () => {
+                              await unarchiveMembershipType(db, t.id)
+                              await reload()
+                            })()
+                          }}
+                        >
+                          Unhide
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="danger-ghost"
+                          onClick={() => {
+                            if (!db) return
+                            void (async () => {
+                              const ok = await confirm({
+                                title: `Hide "${t.label}"?`,
+                                body: 'It will no longer show when adding donors.',
+                                confirmLabel: 'Hide type',
+                                tone: 'danger',
+                              })
+                              if (!ok) return
+                              await archiveMembershipType(db, t.id)
+                              await reload()
+                            })()
+                          }}
+                        >
+                          Hide
+                        </Button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <SettingsCatalog
+                empty="No membership types yet."
+                groups={[
+                  {
+                    label: 'Types',
+                    items: membershipTypes.map((t) => ({
+                      id: t.id,
+                      name: t.label ?? 'Type',
+                      hidden: Boolean(t.archived),
+                    })),
+                  },
+                ]}
+              />
+            )}
+          </div>
         )}
       </div>
 
@@ -1181,27 +1261,25 @@ export function SettingsScreen() {
           )
         : null}
 
-      <div className="panel stack" style={{ marginTop: '1.25rem' }}>
-        <p className="section-label">Your data</p>
-        <p className="muted" style={{ margin: 0 }}>
-          Download a zip of animal records, care notes, ledger entries, and photos.
-        </p>
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={exportBusy || !member}
-          onClick={() => void exportData()}
-        >
-          {exportBusy ? 'Preparing download…' : 'Download my records'}
-        </Button>
-        {message ? <p className="muted">{message}</p> : null}
-      </div>
+      {member?.role === 'admin' ? (
+        <div className="panel stack" style={{ marginTop: '1.25rem' }}>
+          <p className="section-label">Data controls</p>
+          <p className="muted" style={{ margin: 0 }}>
+            Export full archives or filtered rescue reports, animal records, and
+            photos.
+          </p>
+          <Button to="/settings/data" variant="secondary">
+            Open data controls
+          </Button>
+        </div>
+      ) : null}
 
       <div className="panel stack" style={{ marginTop: '1.25rem' }}>
         <div className="section-copy">
           <p className="section-label">Checklist reminders</p>
           <p className="muted" style={{ margin: 0 }}>
-            Choose whether this device gets evening and morning nudges. You can
+            Choose whether this device gets evening and morning checklist nudges,
+            plus new-report and pending-case alerts for admin and staff. You can
             change this anytime.
           </p>
         </div>

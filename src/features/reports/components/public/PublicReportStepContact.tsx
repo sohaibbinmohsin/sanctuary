@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, Siren, CircleNotch } from '@phosphor-icons/react'
 import { validatePhoneNumber, formatPhoneNumber } from '@/features/reports/domain/phone'
 import { validateCnic, formatCnic } from '@/features/reports/domain/cnic'
@@ -171,6 +172,14 @@ export function PublicReportStepContact({
           <strong>{photos.length} attached</strong>
         </div>
       </div>
+
+      <p className="public-report__legal">
+        {t.legalNoticeBefore}
+        <Link to="/terms">{t.termsOfUse}</Link>
+        {t.legalNoticeAnd}
+        <Link to="/privacy">{t.privacyPolicy}</Link>
+        {t.legalNoticeAfter}
+      </p>
 
       {error ? <p className="public-report__error-banner">{error}</p> : null}
 

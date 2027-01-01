@@ -1,7 +1,13 @@
 import { useState, useEffect, useCallback, useRef, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Check, X } from '@phosphor-icons/react'
-import { compressImage, requestPublicReportUpload } from '@/shared/lib/r2/upload'
+import { confirmPublicReportUpload, requestPublicReportUpload } from '@/shared/lib/r2/upload'
+import { preparePublicReportPhoto } from '@/features/reports/domain/publicReportImage'
+import {
+  isPublicReportVideoFile,
+  publicReportObjectExtension,
+  publicReportUploadContentType,
+} from '@/features/reports/domain/publicReportMedia'
 import {
   useReportDraft,
   INITIAL_DRAFT,
@@ -15,7 +21,7 @@ import {
 import { PublicReportStepContact } from '@/features/reports/components/public/PublicReportStepContact'
 import { useReportSeo } from '@/features/reports/domain/reportSeo'
 import { useReportLanguage } from '@/features/reports/hooks/useReportLanguage'
-import { formatReportNumber } from './PublicReportTrackScreen'
+import { createSubmitLock } from '@/shared/lib/submitLock'
 import '@/features/reports/publicReport.css'
 
 export interface PublicReportScreenProps {
@@ -44,6 +50,7 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
   const [photos, setPhotos] = useState<PublicPhotoItem[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const submitLockRef = useRef(createSubmitLock())
 
   // Early background logging: Once Step 1 is completed (currentStep 2),
   // record an early snapshot in local report cache so data is never lost.
@@ -168,6 +175,7 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
 
   async function handleSubmit(e: FormEvent, honeypotValue: string) {
     e.preventDefault()
+    if (!submitLockRef.current.tryAcquire()) return
     setSubmitting(true)
     setError(null)
 
@@ -188,6 +196,7 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
         }
       } catch {}
       setSubmitting(false)
+      submitLockRef.current.release()
       navigate('/report/track/000')
       return
     }
@@ -216,23 +225,27 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
         for (const item of photos) {
           if (!item.blob) continue
           try {
-            let compressed: Blob = item.blob
-            try {
-              compressed = await compressImage(item.blob)
-            } catch {
-              // Fall back to original blob when canvas/createImageBitmap is unavailable
-            }
+            const isVideo = isPublicReportVideoFile(item.blob)
+            const payload = isVideo ? item.blob : await preparePublicReportPhoto(item.blob)
             const photoId = crypto.randomUUID()
-            const key = `public/reports/${draftUploadId}/${photoId}.jpg`
-            const { uploadUrl, publicUrl } = await requestPublicReportUpload(key)
+            const ext = isVideo ? publicReportObjectExtension(item.blob) : 'jpg'
+            const contentType = publicReportUploadContentType(item.blob, isVideo ? 'video' : 'photo')
+            const key = `public/reports/${draftUploadId}/${photoId}.${ext}`
+            const { uploadUrl, publicUrl } = await requestPublicReportUpload(
+              key,
+              contentType,
+              payload.size,
+            )
             if (uploadUrl && !uploadUrl.includes('mock=upload')) {
               const put = await fetch(uploadUrl, {
                 method: 'PUT',
-                body: compressed,
+                headers: { 'Content-Type': contentType },
+                body: payload,
               })
               if (!put.ok) {
                 throw new Error(`Photo upload failed: ${put.status}`)
               }
+              await confirmPublicReportUpload(key)
             }
             uploadedPhotoKeys.push(publicUrl || key)
           } catch (photoErr) {
@@ -358,9 +371,10 @@ export function PublicReportScreen({ minSubmissionDurationMs }: PublicReportScre
 
       clearDraft()
       setSubmitting(false)
-      navigate(`/report/track/${formatReportNumber(reportNumber)}`)
+      navigate(`/report/track/${reportNumber}`)
     } catch (err) {
       setSubmitting(false)
+      submitLockRef.current.release()
       setError(err instanceof Error ? err.message : 'Failed to submit report.')
     }
   }

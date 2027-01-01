@@ -1,4 +1,4 @@
-import { useState, useRef, type FormEvent, type ChangeEvent } from 'react'
+import { useState, useRef, useEffect, type FormEvent, type ChangeEvent } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,11 +9,18 @@ import {
   Trash,
   NavigationArrow,
   PencilSimpleLine,
+  X,
 } from '@phosphor-icons/react'
-import { PAKISTAN_CITIES, getAreasForCity, reverseGeocodeCoordinates } from '@/features/reports/domain/pakistanLocations'
+import { PAKISTAN_CITIES, getAreasForCity, reverseGeocodeCoordinates, isCentroidCoordinates } from '@/features/reports/domain/pakistanLocations'
+import { ReportLocationMap } from '@/features/reports/components/ReportLocationMap'
 import { requestCurrentPosition } from '@/features/reports/domain/coordinates'
 import { extractPhotoMetadata } from '@/features/reports/domain/exif'
 import { classifyReportPhoto } from '@/features/reports/domain/visionClassifier'
+import { isPublicReportImageFile } from '@/features/reports/domain/publicReportImage'
+import {
+  isPublicReportVideoFile,
+  validatePublicReportAttachment,
+} from '@/features/reports/domain/publicReportMedia'
 import type { ReportDraftState } from '@/features/reports/hooks/useReportDraft'
 import {
   type ReportLanguage,
@@ -54,8 +61,20 @@ export function PublicReportStepLocation({
   const [detectingGps, setDetectingGps] = useState(false)
   const [gpsError, setGpsError] = useState<string | null>(null)
   const [fromExif, setFromExif] = useState(false)
+  const [lightboxPhotoUrl, setLightboxPhotoUrl] = useState<string | null>(null)
+  const [photoError, setPhotoError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!lightboxPhotoUrl) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxPhotoUrl(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [lightboxPhotoUrl])
+
   const [locationMode, setLocationMode] = useState<'auto' | 'manual' | 'unselected'>(() => {
-    if (draft.locationArea.trim() && draft.locationArea !== 'Current location') return 'manual'
+    if (draft.locationMode === 'auto' || draft.locationMode === 'manual') return draft.locationMode
     if (draft.latitude != null && draft.longitude != null && draft.locationArea === 'Current location') return 'auto'
     return 'unselected'
   })
@@ -83,6 +102,7 @@ export function PublicReportStepLocation({
       })
       setLocationMode('auto')
       onUpdate({
+        locationMode: 'auto',
         latitude: pos.latitude,
         longitude: pos.longitude,
         city: geocoded?.cityName || draft.city,
@@ -97,37 +117,61 @@ export function PublicReportStepLocation({
 
   function handleEnterManually() {
     setLocationMode('manual')
-    if (draft.locationArea === 'Current location') {
-      onUpdate({ locationArea: '' })
-    }
+    onUpdate({
+      locationMode: 'manual',
+      ...(draft.locationArea === 'Current location' ? { locationArea: '' } : {}),
+    })
   }
 
   async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const files = e.target.files
     if (!files || files.length === 0) return
+    const selected = Array.from(files)
+    const remainingSlots = Math.max(0, 5 - photos.length)
     const items: PublicPhotoItem[] = []
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i]!
-      items.push({
+    const imageFiles: File[] = []
+    let firstError: string | null = null
+    const staged = [...photos]
+    for (const file of selected) {
+      if (items.length >= remainingSlots) break
+      const result = isPublicReportImageFile(file)
+        ? ({ ok: true, kind: 'photo' } as const)
+        : await validatePublicReportAttachment(file, staged)
+      if (!result.ok) {
+        if (!firstError) firstError = result.error
+        continue
+      }
+      const item = {
         id: crypto.randomUUID(),
         url: URL.createObjectURL(file),
         blob: file,
-      })
+      }
+      items.push(item)
+      staged.push(item)
+      if (isPublicReportImageFile(file)) {
+        imageFiles.push(file)
+      }
     }
-    onAddPhotos(items)
+    setPhotoError(firstError)
+    if (items.length > 0) {
+      onAddPhotos(items)
+    }
     e.target.value = ''
+    if (imageFiles.length === 0) return
 
     // Attempt EXIF GPS extraction from the uploaded photos
-    for (let i = 0; i < files.length; i++) {
+    for (let i = 0; i < imageFiles.length; i++) {
       try {
-        const meta = await extractPhotoMetadata(files[i]!)
+        const meta = await extractPhotoMetadata(imageFiles[i]!)
         if (meta && meta.latitude != null && meta.longitude != null) {
           setFromExif(true)
+          setLocationMode('auto')
           const geocoded = reverseGeocodeCoordinates({
             latitude: meta.latitude,
             longitude: meta.longitude,
           })
           onUpdate({
+            locationMode: 'auto',
             latitude: meta.latitude,
             longitude: meta.longitude,
             ...(geocoded?.cityName ? { city: geocoded.cityName } : {}),
@@ -143,8 +187,8 @@ export function PublicReportStepLocation({
     }
 
     // Trigger non-blocking AI vision analysis in the background
-    if (files.length > 0) {
-      const primaryFile = files[0]!
+    if (imageFiles.length > 0) {
+      const primaryFile = imageFiles[0]!
       Promise.resolve(classifyReportPhoto(primaryFile))
         .then((analysis) => {
           if (!analysis || !analysis.is_animal_present) return
@@ -212,6 +256,24 @@ export function PublicReportStepLocation({
     }
   }
 
+  function handleMapPinMove({ latitude, longitude }: { latitude: number; longitude: number }) {
+    if (locationMode === 'auto') {
+      const geo = reverseGeocodeCoordinates({ latitude, longitude })
+      onUpdate({
+        latitude,
+        longitude,
+        ...(geo
+          ? {
+              city: geo.cityName,
+              locationArea: geo.areaName || draft.locationArea || 'Current location',
+            }
+          : {}),
+      })
+      return
+    }
+    onUpdate({ latitude, longitude })
+  }
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (photos.length === 0) return
@@ -234,6 +296,7 @@ export function PublicReportStepLocation({
       draft.locationLandmark.trim().length > 0)
 
   return (
+    <>
     <form onSubmit={handleSubmit} className="public-report__step-form">
       <div className="public-report__group">
         <label className="public-report__label">{t.reportCategoryLabel}</label>
@@ -259,17 +322,31 @@ export function PublicReportStepLocation({
       <div className="public-report__field">
         <label className="public-report__label">{t.photosHeading}</label>
         <p className="public-report__hint">
-          At least 1 photo is required so rescue teams can assess the animal and severity.
+          {t.photosHint}
         </p>
         {photos.length > 0 ? (
           <div className="public-report__photo-grid">
             {photos.map((item) => (
               <div key={item.id} className="public-report__photo-thumb">
-                <img src={item.url} alt="Staged rescue photo" />
+                <button
+                  type="button"
+                  className="public-report__photo-preview-btn"
+                  onClick={() => setLightboxPhotoUrl(item.url)}
+                  aria-label={isPublicReportVideoFile(item.blob) ? 'Expand video' : 'Expand photo'}
+                >
+                  {isPublicReportVideoFile(item.blob) ? (
+                    <video src={item.url} muted playsInline preload="metadata" />
+                  ) : (
+                    <img src={item.url} alt="Staged rescue photo" />
+                  )}
+                </button>
                 <button
                   type="button"
                   className="public-report__photo-remove"
-                  onClick={() => onRemovePhoto(item.id)}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onRemovePhoto(item.id)
+                  }}
                   aria-label="Remove photo"
                 >
                   <Trash size={16} weight="bold" />
@@ -294,7 +371,7 @@ export function PublicReportStepLocation({
               type="button"
               className="public-report__photo-action-btn"
               onClick={() => galleryInputRef.current?.click()}
-              aria-label="Add photo from gallery"
+              aria-label="Add photo or video from gallery"
             >
               <ImageSquare size={18} weight="bold" aria-hidden />
               <span>{t.uploadPhoto}</span>
@@ -310,7 +387,7 @@ export function PublicReportStepLocation({
             <input
               ref={galleryInputRef}
               type="file"
-              accept="image/*"
+              accept="image/*,video/*"
               multiple
               className="public-report__file-hidden"
               onChange={handleFileChange}
@@ -318,13 +395,18 @@ export function PublicReportStepLocation({
           </div>
         ) : null}
 
+        {photoError ? (
+          <span className="public-report__error" style={{ fontSize: 'var(--text-xs)' }}>
+            {photoError}
+          </span>
+        ) : null}
         {photos.length === 0 ? (
           <span className="public-report__error" style={{ fontSize: 'var(--text-xs)' }}>
-            Please attach at least 1 photo to continue.
+            {t.photosRequiredError}
           </span>
         ) : (
           <span className="public-report__valid-hint" style={{ fontSize: 'var(--text-xs)' }}>
-            <Check size={14} weight="bold" aria-hidden /> {photos.length} {photos.length === 1 ? 'photo' : 'photos'} attached
+            <Check size={14} weight="bold" aria-hidden /> {photos.length} {t.attachmentsCountLabel}
           </span>
         )}
       </div>
@@ -334,21 +416,32 @@ export function PublicReportStepLocation({
 
         {hasCoords && locationMode === 'auto' ? (
           <div className="public-report__loc-confirmed-card">
-            <div className="public-report__loc-confirmed-info">
-              <span className="public-report__loc-confirmed-title">
-                <Check size={16} weight="bold" aria-hidden /> {fromExif ? t.gpsExtractedFromPhoto : t.locationConfirmed}
-              </span>
-              <span className="public-report__loc-confirmed-coords">
-                {draft.latitude?.toFixed(4)}° N, {draft.longitude?.toFixed(4)}° E
-              </span>
+            <div className="public-report__loc-confirmed-header">
+              <div className="public-report__loc-confirmed-info">
+                <span className="public-report__loc-confirmed-title">
+                  <Check size={16} weight="bold" aria-hidden /> {fromExif ? t.gpsExtractedFromPhoto : t.locationConfirmed}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="public-report__loc-change-btn"
+                onClick={handleEnterManually}
+              >
+                {t.changeLocation}
+              </button>
             </div>
-            <button
-              type="button"
-              className="public-report__loc-change-btn"
-              onClick={handleEnterManually}
-            >
-              {t.changeLocation}
-            </button>
+            <div className="public-report__map-wrap">
+              <ReportLocationMap
+                latitude={draft.latitude!}
+                longitude={draft.longitude!}
+                areaName={draft.locationArea}
+                landmark={draft.locationLandmark}
+                onLocationChange={handleMapPinMove}
+              />
+            </div>
+            <p className="public-report__hint" style={{ margin: 0 }}>
+              Move the map under the pin to adjust the exact spot.
+            </p>
           </div>
         ) : null}
 
@@ -438,6 +531,29 @@ export function PublicReportStepLocation({
               />
             </div>
 
+            {hasCoords ? (
+              <div className="stack" style={{ gap: 'var(--space-1)' }}>
+                <div className="public-report__map-wrap">
+                  <ReportLocationMap
+                    latitude={draft.latitude!}
+                    longitude={draft.longitude!}
+                    areaName={draft.locationArea}
+                    landmark={draft.locationLandmark}
+                    isCentroid={isCentroidCoordinates(
+                      draft.latitude!,
+                      draft.longitude!,
+                      draft.locationArea,
+                      draft.city,
+                    )}
+                    onLocationChange={handleMapPinMove}
+                  />
+                </div>
+                <p className="public-report__hint" style={{ margin: 0 }}>
+                  Move the map under the pin to adjust the exact spot.
+                </p>
+              </div>
+            ) : null}
+
             <div style={{ marginTop: 'var(--space-1)' }}>
               <button
                 type="button"
@@ -492,5 +608,40 @@ export function PublicReportStepLocation({
         </button>
       </div>
     </form>
+    {lightboxPhotoUrl ? (
+      <div
+        className="proof-viewer"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Photo preview"
+        onClick={() => setLightboxPhotoUrl(null)}
+      >
+        <button
+          type="button"
+          className="proof-viewer__close"
+          aria-label="Close"
+          onClick={() => setLightboxPhotoUrl(null)}
+        >
+          <X size={22} weight="bold" aria-hidden />
+        </button>
+        {photos.find((item) => item.url === lightboxPhotoUrl && isPublicReportVideoFile(item.blob)) ? (
+          <video
+            src={lightboxPhotoUrl}
+            className="proof-viewer__img"
+            controls
+            playsInline
+            onClick={(e) => e.stopPropagation()}
+          />
+        ) : (
+          <img
+            src={lightboxPhotoUrl}
+            alt="Staged rescue photo preview"
+            className="proof-viewer__img"
+            onClick={(e) => e.stopPropagation()}
+          />
+        )}
+      </div>
+    ) : null}
+    </>
   )
 }

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Check } from '@phosphor-icons/react'
 import { useDb } from '@/shared/hooks/useDb'
 import { ResponsiveSheetModal } from '@/shared/ui/ResponsiveSheetModal'
@@ -14,6 +14,7 @@ import {
   type IntakeSource,
   type RescueReport,
 } from '@/features/reports/domain/rescueReports'
+import { createSubmitLock } from '@/shared/lib/submitLock'
 
 export type LogReportModalProps = {
   isOpen: boolean
@@ -54,11 +55,14 @@ export function LogReportModal({
   const [reporterPhone, setReporterPhone] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const submitLockRef = useRef(createSubmitLock())
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (!submitLockRef.current.tryAcquire()) return
     if (!db) {
       setError('Database is not initialized.')
+      submitLockRef.current.release()
       return
     }
 
@@ -67,17 +71,20 @@ export function LogReportModal({
 
     if (!complaintTrimmed) {
       setError('Please provide a chief complaint or injury description.')
+      submitLockRef.current.release()
       return
     }
 
     if (!areaTrimmed) {
       setError('Please provide a location area.')
+      submitLockRef.current.release()
       return
     }
 
     const phoneValidation = validatePhoneNumber(reporterPhone)
     if (reporterPhone.trim() && !phoneValidation.isValid) {
       setError(phoneValidation.error || 'Please enter a valid phone number (e.g. 0300 1234567).')
+      submitLockRef.current.release()
       return
     }
 
@@ -157,6 +164,7 @@ export function LogReportModal({
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create rescue report.')
+      submitLockRef.current.release()
     } finally {
       setSubmitting(false)
     }

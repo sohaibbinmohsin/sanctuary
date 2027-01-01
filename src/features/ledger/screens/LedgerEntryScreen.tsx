@@ -17,6 +17,8 @@ import {
 } from '@/features/ledger/domain/attachments'
 import { ProofCapture } from '@/features/ledger/components/ProofCapture'
 import { searchAnimals, getAnimal } from '@/features/animals/domain/animals'
+import { DonorPicker } from '@/features/donors/components/DonorPicker'
+import { getDonor } from '@/features/donors/domain/donors'
 import { useCurrentMember } from '@/shared/hooks/useCurrentMember'
 import { MoraleToast } from '@/shared/ui/MoraleToast'
 import { LEDGER_MESSAGES, pickMessage } from '@/shared/lib/morale/messages'
@@ -54,6 +56,8 @@ export function LedgerEntryScreen() {
     { id: string; label: string }[]
   >([])
   const [animalSearchBusy, setAnimalSearchBusy] = useState(false)
+  const [donorId, setDonorId] = useState('')
+  const [donorLabel, setDonorLabel] = useState('')
   const [isAnonymous, setIsAnonymous] = useState(false)
   const [hideFromPublic, setHideFromPublic] = useState(false)
   const [proofFiles, setProofFiles] = useState<File[]>([])
@@ -109,6 +113,16 @@ export function LedgerEntryScreen() {
             setAnimalLabel(entry.animal_id)
           }
         }
+        if (entry.donor_id) {
+          setDonorId(entry.donor_id)
+          const donor = await getDonor(db, entry.donor_id)
+          if (cancelled) return
+          if (donor) {
+            setDonorLabel(donor.display_name ?? '')
+          } else {
+            setDonorLabel(entry.donor_id)
+          }
+        }
       } catch (err) {
         console.warn('Failed to load ledger entry', err)
         if (!cancelled) setNotFound(true)
@@ -124,6 +138,13 @@ export function LedgerEntryScreen() {
   useEffect(() => {
     if (!isDonation) setIsAnonymous(false)
   }, [isDonation])
+
+  useEffect(() => {
+    if (selectedCategory && !isDonation) {
+      setDonorId('')
+      setDonorLabel('')
+    }
+  }, [selectedCategory, isDonation])
 
   useEffect(() => {
     if (!db || !member || animalId || !animalQuery.trim()) {
@@ -192,6 +213,7 @@ export function LedgerEntryScreen() {
           entryDate,
           notes,
           animalId: animalId || null,
+          donorId: isDonation ? donorId || null : null,
           isAnonymous: direction === 'in' ? isAnonymous : false,
           hideFromPublic,
         })
@@ -206,6 +228,7 @@ export function LedgerEntryScreen() {
           entryDate,
           notes,
           animalId: animalId || undefined,
+          donorId: isDonation && donorId ? donorId : undefined,
           isAnonymous: direction === 'in' ? isAnonymous : false,
           hideFromPublic,
         })
@@ -375,6 +398,26 @@ export function LedgerEntryScreen() {
               </>
             )}
           </div>
+
+          {member &&
+          (isPlaygroundMode() || member.hasModule('donors')) &&
+          isDonation &&
+          db ? (
+            <DonorPicker
+              db={db}
+              orgId={member.orgId}
+              donorId={donorId}
+              donorLabel={donorLabel}
+              onPick={(id, label) => {
+                setDonorId(id)
+                setDonorLabel(label)
+              }}
+              onClear={() => {
+                setDonorId('')
+                setDonorLabel('')
+              }}
+            />
+          ) : null}
 
           <TextareaField
             label="Notes"

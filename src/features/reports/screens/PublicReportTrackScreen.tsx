@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link, useParams, useNavigate } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
@@ -23,14 +23,18 @@ import { useDb } from '@/shared/hooks/useDb'
 import { supabase } from '@/shared/lib/supabase'
 import { getLocalPhoto } from '@/features/photos/domain/photos'
 import { publicPhotoUrl } from '@/shared/lib/r2/upload'
+import { ProofMedia } from '@/features/reports/components/ProofMedia'
 import { maskPhoneNumber, maskCnic } from '@/features/reports/domain/privacyMask'
 import { useReportTrackSeo } from '@/features/reports/domain/reportSeo'
 import {
   extractCaseNumber,
   resolveRescuingPartner,
   getTrackingNotice,
+  type RescuingPartner,
 } from '@/features/reports/domain/partners'
 import { SanctuaryFooter } from '@/shared/ui/SanctuaryFooter'
+import { ReportLocationMap } from '@/features/reports/components/ReportLocationMap'
+import { isCentroidCoordinates } from '@/features/reports/domain/pakistanLocations'
 import { useReportLanguage } from '@/features/reports/hooks/useReportLanguage'
 import {
   EMERGENCY_PIPELINE_STAGES,
@@ -66,6 +70,7 @@ function getStatusBadgeText(status?: string | null, isCruelty = false, isUrdu = 
     if (s === 'attended') return isUrdu ? 'مقام پر آمد' : 'Attended'
     if (s === 'resolved' || s === 'completed') return isUrdu ? 'حل شدہ' : 'Resolved'
   }
+  if (s === 'cancelled') return isUrdu ? 'مسترد' : 'Rejected'
   return status.charAt(0).toUpperCase() + status.slice(1)
 }
 
@@ -117,9 +122,96 @@ function getStageTimestamp(
   return formatStageTimestamp(val)
 }
 
+function PartnerLogo({ partner }: { partner: RescuingPartner }) {
+  const fallbackSrc = partner.fallbackLogoUrl
+  const [src, setSrc] = useState(partner.logoUrl)
+  const [showInitials, setShowInitials] = useState(!partner.logoUrl)
+  const [loaded, setLoaded] = useState(false)
+  const imgRef = useRef<HTMLImageElement | null>(null)
+  const srcRef = useRef(src)
+  const fallbackRef = useRef(fallbackSrc)
+  srcRef.current = src
+  fallbackRef.current = fallbackSrc
+
+  const recoverFromFailedLogo = () => {
+    const current = srcRef.current
+    const fallback = fallbackRef.current
+    setLoaded(false)
+    if (fallback && current !== fallback) {
+      setSrc(fallback)
+      return
+    }
+    setShowInitials(true)
+  }
+
+  const inspectLogoElement = (img: HTMLImageElement | null) => {
+    if (!img || !img.complete) return
+    if (img.naturalWidth > 0) {
+      setLoaded(true)
+      return
+    }
+    recoverFromFailedLogo()
+  }
+
+  useEffect(() => {
+    setSrc(partner.logoUrl)
+    setShowInitials(!partner.logoUrl)
+    setLoaded(false)
+  }, [partner.logoUrl, partner.fallbackLogoUrl])
+
+  useEffect(() => {
+    if (showInitials || !src) return
+    // Give the browser a turn to start the new request after src changes.
+    // A previously failed image can briefly stay complete with naturalWidth 0.
+    const start = window.setTimeout(() => {
+      inspectLogoElement(imgRef.current)
+    }, 0)
+    const timer = window.setInterval(() => {
+      const img = imgRef.current
+      if (!img || !img.complete) return
+      if (img.naturalWidth > 0) {
+        setLoaded(true)
+        window.clearInterval(timer)
+        return
+      }
+      recoverFromFailedLogo()
+      window.clearInterval(timer)
+    }, 50)
+    return () => {
+      window.clearTimeout(start)
+      window.clearInterval(timer)
+    }
+  }, [src, showInitials])
+
+  if (showInitials || !src) {
+    return (
+      <div
+        className="public-track__rescuer-logo public-track__rescuer-logo--fallback"
+        aria-hidden
+      >
+        {partner.initials || partner.name.slice(0, 2).toUpperCase()}
+      </div>
+    )
+  }
+
+  return (
+    <img
+      key={src}
+      ref={imgRef}
+      src={src}
+      alt=""
+      className="public-track__rescuer-logo"
+      data-logo-state={loaded ? 'loaded' : 'loading'}
+      width={52}
+      height={52}
+      onLoad={() => setLoaded(true)}
+      onError={recoverFromFailedLogo}
+    />
+  )
+}
+
 export function PublicReportTrackScreen() {
   const { reportNumber } = useParams<{ reportNumber: string }>()
-  const navigate = useNavigate()
   const db = useDb()
   const { lang, toggleLang, isRtl, t } = useReportLanguage()
   const [report, setReport] = useState<Record<string, any> | null>(null)
@@ -128,6 +220,8 @@ export function PublicReportTrackScreen() {
   const [loading, setLoading] = useState(true)
   const [copied, setCopied] = useState(false)
   const [lightboxPhotoUrl, setLightboxPhotoUrl] = useState<string | null>(null)
+  const [resuming, setResuming] = useState(false)
+  const [resumeError, setResumeError] = useState<string | null>(null)
   const loadedKeyRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -138,15 +232,6 @@ export function PublicReportTrackScreen() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [lightboxPhotoUrl])
-
-  useEffect(() => {
-    if (reportNumber) {
-      const formatted = formatReportNumber(reportNumber)
-      if (formatted && formatted !== reportNumber) {
-        navigate(`/report/track/${formatted}`, { replace: true })
-      }
-    }
-  }, [reportNumber, navigate])
 
   useEffect(() => {
     let isMounted = true
@@ -166,31 +251,42 @@ export function PublicReportTrackScreen() {
       }
       let fetchedReport: Record<string, any> | null = null
       let fetchedPhotos: any[] = []
+      let rpcConfirmedNotFound = false
 
       const searchKey = (reportNumber || '').trim()
-      const digits = searchKey.replace(/\D+/g, '')
-      const sanctuaryKey = digits ? `Sanctuary-R${digits}` : searchKey
-      const upperSanctuaryKey = digits ? `SANCTUARY-R${digits}` : searchKey
-      const altKey = /^sanctuary-/i.test(searchKey)
-        ? (searchKey.startsWith('Sanctuary-')
-            ? 'SANCTUARY-' + searchKey.slice('Sanctuary-'.length)
-            : 'Sanctuary-' + searchKey.slice('sanctuary-'.length))
-        : searchKey
+      const isPureDigits = /^\d+$/.test(searchKey)
+      const pubKey = isPureDigits ? `PUB-R${searchKey}` : searchKey
+      const sanctuaryKey = isPureDigits ? `SANCTUARY-R${searchKey}` : searchKey
 
-      // 1. Try DB first
+      // 1. Try DB first (scoped strictly to exact report_number, or public/demo prefixes for legacy bare digits)
       if (db) {
         try {
-          if (typeof db.getOptional === 'function') {
-            fetchedReport = await db.getOptional(
-              'SELECT * FROM rescue_reports WHERE report_number = ? OR report_number = ? OR report_number = ? OR report_number = ?',
-              [searchKey, altKey, sanctuaryKey, upperSanctuaryKey]
-            )
-          } else if (typeof db.getAll === 'function') {
-            const rows = await db.getAll(
-              'SELECT * FROM rescue_reports WHERE report_number = ? OR report_number = ? OR report_number = ? OR report_number = ?',
-              [searchKey, altKey, sanctuaryKey, upperSanctuaryKey]
-            )
-            fetchedReport = rows?.[0] || null
+          if (isPureDigits) {
+            if (typeof db.getOptional === 'function') {
+              fetchedReport = await db.getOptional(
+                'SELECT * FROM rescue_reports WHERE is_public_trackable = 1 AND (UPPER(report_number) = UPPER(?) OR UPPER(report_number) = UPPER(?) OR UPPER(report_number) = UPPER(?))',
+                [searchKey, pubKey, sanctuaryKey]
+              )
+            } else if (typeof db.getAll === 'function') {
+              const rows = await db.getAll(
+                'SELECT * FROM rescue_reports WHERE is_public_trackable = 1 AND (UPPER(report_number) = UPPER(?) OR UPPER(report_number) = UPPER(?) OR UPPER(report_number) = UPPER(?))',
+                [searchKey, pubKey, sanctuaryKey]
+              )
+              fetchedReport = rows?.[0] || null
+            }
+          } else {
+            if (typeof db.getOptional === 'function') {
+              fetchedReport = await db.getOptional(
+                'SELECT * FROM rescue_reports WHERE is_public_trackable = 1 AND UPPER(report_number) = UPPER(?)',
+                [searchKey]
+              )
+            } else if (typeof db.getAll === 'function') {
+              const rows = await db.getAll(
+                'SELECT * FROM rescue_reports WHERE is_public_trackable = 1 AND UPPER(report_number) = UPPER(?)',
+                [searchKey]
+              )
+              fetchedReport = rows?.[0] || null
+            }
           }
 
           if (fetchedReport?.id && typeof db.getAll === 'function') {
@@ -214,14 +310,22 @@ export function PublicReportTrackScreen() {
             }
           }
         } catch {
-          // Fall back to local storage
+          // Fall back to remote RPC / local storage
         }
       }
 
-      // 2. Query remote public tracker RPC when not found in local DB
-      if (!fetchedReport && typeof supabase?.rpc === 'function') {
+      // Local PowerSync rows have org_id and no org_name. Keep the public RPC
+      // so the accepting partner can still resolve after Logged.
+      const localReportMissingOrgName =
+        Boolean(fetchedReport) &&
+        Boolean(String(fetchedReport?.org_id || '').trim()) &&
+        !String(fetchedReport?.org_name || '').trim()
+
+      // 2. Query remote public tracker RPC when not found in local DB, or when
+      // the local row cannot name the accepting organization.
+      if ((!fetchedReport || localReportMissingOrgName) && typeof supabase?.rpc === 'function') {
         try {
-          const { data } = await supabase.rpc('get_public_report_by_number', {
+          const { data, error } = await supabase.rpc('get_public_report_by_number', {
             p_report_number: reportNumber,
           })
           if (data && typeof data === 'object') {
@@ -229,46 +333,65 @@ export function PublicReportTrackScreen() {
             if (Array.isArray(fetchedReport.photos) && fetchedReport.photos.length > 0) {
               fetchedPhotos = fetchedReport.photos
             }
+          } else if (!error && data == null && !localReportMissingOrgName) {
+            rpcConfirmedNotFound = true
+            try {
+              const raw = localStorage.getItem('sanctuary_public_reports_v1')
+              if (raw) {
+                const parsed = JSON.parse(raw)
+                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                  let changed = false
+                  for (const key of Object.keys(parsed)) {
+                    if (
+                      key.toUpperCase() === searchKey.toUpperCase() ||
+                      (isPureDigits &&
+                        (key.toUpperCase() === pubKey.toUpperCase() ||
+                          key.toUpperCase() === sanctuaryKey.toUpperCase()))
+                    ) {
+                      delete parsed[key]
+                      changed = true
+                    }
+                  }
+                  if (changed) {
+                    localStorage.setItem('sanctuary_public_reports_v1', JSON.stringify(parsed))
+                  }
+                }
+              }
+            } catch {
+              // Ignore localStorage cleanup errors
+            }
           }
         } catch {
-          // Fall back to localStorage
+          // Fall back to localStorage when offline
         }
       }
 
-      // 3. Fall back to localStorage if not found in DB or remote RPC
-      if (!fetchedReport) {
+      // 3. Fall back to localStorage only when RPC did not confirm deletion/not-found
+      if (!fetchedReport && !rpcConfirmedNotFound) {
         try {
           const raw = localStorage.getItem('sanctuary_public_reports_v1')
           if (raw) {
             const parsed = JSON.parse(raw)
+            const matchesKey = (candidate: unknown) => {
+              const val = String(candidate || '').trim().toUpperCase()
+              if (!val) return false
+              if (val === searchKey.toUpperCase()) return true
+              if (isPureDigits && (val === pubKey.toUpperCase() || val === sanctuaryKey.toUpperCase())) {
+                return true
+              }
+              return false
+            }
             if (Array.isArray(parsed)) {
               fetchedReport =
                 parsed.find(
                   (item: any) =>
-                    item &&
-                    (item.report_number === searchKey ||
-                      item.report_number === altKey ||
-                      item.report_number === sanctuaryKey ||
-                      item.report_number === upperSanctuaryKey ||
-                      item.reportNumber === searchKey ||
-                      item.reportNumber === altKey ||
-                      (digits && String(item.report_number || '').replace(/\D+/g, '') === digits))
+                    item && (matchesKey(item.report_number) || matchesKey(item.reportNumber))
                 ) || null
             } else if (parsed && typeof parsed === 'object') {
-              fetchedReport =
-                parsed[searchKey] ||
-                parsed[altKey] ||
-                parsed[sanctuaryKey] ||
-                parsed[upperSanctuaryKey] ||
-                null
-              if (!fetchedReport && digits) {
-                fetchedReport =
-                  Object.values(parsed).find(
-                    (item: any) =>
-                      item &&
-                      String(item.report_number || item.reportNumber || '').replace(/\D+/g, '') === digits
-                  ) || null
-              }
+              const directMatch = Object.entries(parsed).find(([k, v]: [string, any]) =>
+                matchesKey(k) || matchesKey(v?.report_number) || matchesKey(v?.reportNumber)
+              )
+              fetchedReport = (directMatch?.[1] as Record<string, any>) || null
             }
           }
         } catch {
@@ -276,13 +399,14 @@ export function PublicReportTrackScreen() {
         }
       }
 
+      const demoDigits = isPureDigits ? searchKey : ''
       // 3. Demo fallback for Sanctuary-R101 / Sanctuary-R000
       if (
         !fetchedReport &&
         (searchKey.toLowerCase() === 'sanctuary-r101' ||
           searchKey.toLowerCase() === 'sanctuary-r000' ||
-          digits === '101' ||
-          digits === '000')
+          demoDigits === '101' ||
+          demoDigits === '000')
       ) {
         fetchedReport = {
           id: 'demo-r101',
@@ -305,7 +429,7 @@ export function PublicReportTrackScreen() {
 
       if (
         !fetchedReport &&
-        (searchKey.toLowerCase() === 'sanctuary-r102' || digits === '102')
+        (searchKey.toLowerCase() === 'sanctuary-r102' || demoDigits === '102')
       ) {
         fetchedReport = {
           id: 'demo-r102',
@@ -351,12 +475,97 @@ export function PublicReportTrackScreen() {
     }
   }, [db, reportNumber])
 
+  async function handleResumeCase() {
+    if (!reportNumber || resuming) return
+    setResuming(true)
+    setResumeError(null)
+    try {
+      const now = new Date().toISOString()
+      let resumed = false
+
+      if (typeof supabase?.rpc === 'function') {
+        const { data, error } = await supabase.rpc('resume_public_report', {
+          p_report_number: reportNumber,
+        })
+        if (!error && data && (data as { resumed?: boolean }).resumed === true) {
+          resumed = true
+        }
+      }
+
+      if (!resumed && db && report?.id && typeof db.execute === 'function') {
+        try {
+          const result = await db.execute(
+            `UPDATE rescue_reports SET status = 'logged', reporter_resumed_at = ?, updated_at = ? WHERE id = ? AND status = 'cancelled'`,
+            [now, now, report.id],
+          )
+          const rowsAffected =
+            result && typeof result === 'object' && 'rowsAffected' in result
+              ? Number((result as { rowsAffected?: number }).rowsAffected)
+              : 0
+          if (rowsAffected > 0) resumed = true
+        } catch {
+          // Fall through to the local cache
+        }
+      }
+
+      try {
+        const raw = localStorage.getItem('sanctuary_public_reports_v1')
+        if (raw) {
+          const parsed = JSON.parse(raw)
+          const applyResume = (item: Record<string, unknown> | null) => {
+            if (!item || typeof item !== 'object') return false
+            const number = String(item.report_number || item.reportNumber || '')
+            if (number.toUpperCase() !== String(report?.report_number || reportNumber).toUpperCase()) {
+              return false
+            }
+            if (String(item.status || '').toLowerCase() !== 'cancelled') return false
+            item.status = 'logged'
+            item.reporter_resumed_at = now
+            item.updated_at = now
+            return true
+          }
+          if (Array.isArray(parsed)) {
+            let changed = false
+            for (const item of parsed) {
+              if (applyResume(item)) changed = true
+            }
+            if (changed) {
+              localStorage.setItem('sanctuary_public_reports_v1', JSON.stringify(parsed))
+              resumed = true
+            }
+          } else if (parsed && typeof parsed === 'object') {
+            let changed = false
+            for (const item of Object.values(parsed) as Record<string, unknown>[]) {
+              if (applyResume(item)) changed = true
+            }
+            if (changed) {
+              localStorage.setItem('sanctuary_public_reports_v1', JSON.stringify(parsed))
+              resumed = true
+            }
+          }
+        }
+      } catch {
+        // Ignore local cache errors
+      }
+
+      if (!resumed) {
+        throw new Error(t.caseResumeError)
+      }
+      loadedKeyRef.current = null
+      setReport((prev) => (prev ? { ...prev, status: 'logged', reporter_resumed_at: now } : prev))
+    } catch (err) {
+      setResumeError(err instanceof Error ? err.message : t.caseResumeError)
+    } finally {
+      setResuming(false)
+    }
+  }
+
   async function handleCopyLink() {
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         const canonicalUrl =
           typeof window !== 'undefined' && window.location.origin && window.location.origin !== 'null'
-            ? `${window.location.origin}/report/track/${caseNumber || reportNumber}`
+            ? `${window.location.origin}/report/track/${report?.report_number || reportNumber}`
             : window.location.href
         await navigator.clipboard.writeText(canonicalUrl)
         setCopied(true)
@@ -477,6 +686,7 @@ export function PublicReportTrackScreen() {
   const pipelineStages = isCruelty ? CRUELTY_PIPELINE_STAGES : EMERGENCY_PIPELINE_STAGES
 
   const normalizedStatus = (report.status || 'logged').toLowerCase()
+  const isRejected = normalizedStatus === 'cancelled'
   const isResolved =
     normalizedStatus === 'resolved' ||
     normalizedStatus === 'completed' ||
@@ -494,7 +704,8 @@ export function PublicReportTrackScreen() {
 
   const caseNumber = extractCaseNumber(report.report_number || reportNumber)
   const notice = getTrackingNotice(report)
-  const partner = resolveRescuingPartner(report)
+  const partner =
+    normalizedStatus === 'logged' ? null : resolveRescuingPartner(report)
 
   let noticeHeadline = notice.headline
   let noticeBody = notice.body
@@ -554,11 +765,6 @@ export function PublicReportTrackScreen() {
       noticeSubtext = t.noticeSubtextCruelty
     }
   }
-
-  const coordinatesText =
-    typeof report.latitude === 'number' && typeof report.longitude === 'number'
-      ? `${report.latitude.toFixed(5)}, ${report.longitude.toFixed(5)}`
-      : null
 
   return (
     <div className="public-track-page" dir={isRtl ? 'rtl' : 'ltr'} lang={lang}>
@@ -648,6 +854,32 @@ export function PublicReportTrackScreen() {
                 </ol>
               </div>
 
+              {isRejected ? (
+                <div className="public-track__notice public-track__notice--extended">
+                  <div className="public-track__notice-header">
+                    <X size={18} weight="bold" className="public-track__notice-header-icon" aria-hidden />
+                    <h2 className="public-track__notice-title">{t.caseRejectedTitle}</h2>
+                  </div>
+                  <p className="public-track__notice-body">
+                    {report.dismissal_reason ? t.caseRejectedBody : t.caseRejectedBodyNoReason}
+                  </p>
+                  {report.dismissal_reason ? (
+                    <p className="public-track__notice-subtext">
+                      <strong>{t.caseRejectedReasonLabel}: </strong>
+                      {report.dismissal_reason}
+                    </p>
+                  ) : null}
+                  {resumeError ? <p className="public-track__notice-subtext">{resumeError}</p> : null}
+                  <button
+                    type="button"
+                    className="public-track__btn public-track__btn--primary"
+                    disabled={resuming}
+                    onClick={() => void handleResumeCase()}
+                  >
+                    {resuming ? t.caseResumeBusy : t.caseResumeBtn}
+                  </button>
+                </div>
+              ) : (
               <div className={`public-track__notice public-track__notice--${notice.type}`}>
                 <div className="public-track__notice-header">
                   {notice.type === 'resolved' ? (
@@ -674,6 +906,7 @@ export function PublicReportTrackScreen() {
                   </div>
                 )}
               </div>
+              )}
 
               {partner ? (
                 <div className="public-track__rescuer-section">
@@ -684,22 +917,7 @@ export function PublicReportTrackScreen() {
                   <div className="public-track__rescuer-card">
                     <div className="public-track__rescuer-content">
                       <div className="public-track__rescuer-header">
-                        {partner.logoUrl ? (
-                          <img
-                            src={partner.logoUrl}
-                            alt={`${partner.name} logo`}
-                            className="public-track__rescuer-logo"
-                            width={52}
-                            height={52}
-                          />
-                        ) : (
-                          <div
-                            className="public-track__rescuer-logo public-track__rescuer-logo--fallback"
-                            aria-hidden
-                          >
-                            {partner.initials || partner.name.slice(0, 2).toUpperCase()}
-                          </div>
-                        )}
+                        <PartnerLogo partner={partner} />
                         <div className="public-track__rescuer-meta">
                           <h4 className="public-track__rescuer-name">{partner.name}</h4>
                           {partner.region ? (
@@ -819,13 +1037,23 @@ export function PublicReportTrackScreen() {
                             : report.location_landmark}
                         </span>
                       </div>
-                      {coordinatesText && (
-                        <div className="public-track__item">
-                          <span className="public-track__item-label">Coordinates</span>
-                          <span className="public-track__item-value"><bdi dir="ltr" className="public-track__ltr-text">{coordinatesText}</bdi></span>
-                        </div>
-                      )}
                     </div>
+                    {typeof report.latitude === 'number' && typeof report.longitude === 'number' && (
+                      <div className="public-track__map-wrap">
+                        <ReportLocationMap
+                          latitude={report.latitude}
+                          longitude={report.longitude}
+                          areaName={report.location_area}
+                          landmark={report.location_landmark}
+                          isCentroid={isCentroidCoordinates(
+                            report.latitude,
+                            report.longitude,
+                            report.location_area,
+                            report.city,
+                          )}
+                        />
+                      </div>
+                    )}
                   </div>
 
                   {photos && photos.length > 0 && (
@@ -854,7 +1082,7 @@ export function PublicReportTrackScreen() {
                                 display: 'inline-block',
                               }}
                             >
-                              <img
+                              <ProofMedia
                                 src={src}
                                 alt={`Case photo ${idx + 1}`}
                                 className="public-track__photo-img"
@@ -954,10 +1182,11 @@ export function PublicReportTrackScreen() {
           >
             <X size={22} weight="bold" aria-hidden />
           </button>
-          <img
+          <ProofMedia
             src={lightboxPhotoUrl}
             alt="Case photo preview"
             className="proof-viewer__img"
+            controls
             onClick={(e) => e.stopPropagation()}
           />
         </div>

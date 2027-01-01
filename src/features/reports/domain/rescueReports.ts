@@ -187,7 +187,8 @@ export async function ensureReportColumns(db: SanctuaryDb): Promise<void> {
       cols.has('intake_source') &&
       cols.has('animal_count') &&
       cols.has('group_breakdown') &&
-      cols.has('archived')
+      cols.has('archived') &&
+      cols.has('reporter_resumed_at')
     ) {
       return
     }
@@ -207,6 +208,7 @@ export async function ensureReportColumns(db: SanctuaryDb): Promise<void> {
         await db.execute(`ALTER TABLE rescue_reports ADD COLUMN animal_count INTEGER`).catch(() => {})
         await db.execute(`ALTER TABLE rescue_reports ADD COLUMN group_breakdown TEXT`).catch(() => {})
         await db.execute(`ALTER TABLE rescue_reports ADD COLUMN archived INTEGER DEFAULT 0`).catch(() => {})
+        await db.execute(`ALTER TABLE rescue_reports ADD COLUMN reporter_resumed_at TEXT`).catch(() => {})
       }
     }
   } catch (err) {
@@ -318,6 +320,7 @@ export async function createRescueReport(
     animal_id: input.animalId ?? null,
     legal_notes: null,
     dismissal_reason: null,
+    reporter_resumed_at: null,
     intake_source: input.intakeSource || 'citizen',
     animal_count: input.animalCount && input.animalCount > 0 ? input.animalCount : 1,
     group_breakdown: input.groupBreakdown ?? null,
@@ -354,6 +357,7 @@ export async function createRescueReport(
     animal_id: report.animal_id,
     legal_notes: report.legal_notes,
     dismissal_reason: report.dismissal_reason,
+    reporter_resumed_at: report.reporter_resumed_at,
     intake_source: report.intake_source,
     animal_count: report.animal_count,
     group_breakdown: report.group_breakdown,

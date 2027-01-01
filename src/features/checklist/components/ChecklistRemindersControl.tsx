@@ -22,11 +22,14 @@ function RemindersExplainer() {
   return (
     <div className="checklist-reminders-explainer">
       <p className="checklist-reminders-explainer__lead">
-        We’ll nudge this device when checklist animals still need a check.
+        We’ll nudge this device when checklist animals still need a check, and
+        when rescue reports need attention.
       </p>
       <ul className="checklist-reminders-explainer__list">
         <li>Around 6:00 in the evening if today’s list isn’t finished</li>
         <li>Around 8:00 in the morning if any checks were missed</li>
+        <li>When a new report arrives for this organization</li>
+        <li>If a case is still pending after 2 hours and after 6 hours</li>
       </ul>
     </div>
   )

@@ -1,0 +1,125 @@
+.legal-page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgba(47, 93, 58, 0.08), transparent 55%),
+    var(--color-mist, #e8eee9);
+  color: var(--color-ink, #1a2e22);
+  font-family: var(--font-sans, "DM Sans", "Segoe UI", sans-serif);
+  line-height: 1.55;
+}
+
+.legal-page *,
+.legal-page *::before,
+.legal-page *::after {
+  box-sizing: border-box;
+}
+
+.legal-page__header {
+  background: var(--color-surface, #f7faf8);
+  border-bottom: 1px solid var(--color-border, #c5d0c8);
+}
+
+.legal-page__header-inner {
+  width: min(100% - 2.5rem, 72rem);
+  margin-inline: auto;
+}
+
+.legal-page__main {
+  width: min(100% - 2.5rem, 46rem);
+  margin-inline: auto;
+}
+
+.legal-page__header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 4.5rem;
+  flex-wrap: wrap;
+  padding: 0.85rem 0;
+}
+
+.legal-page__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-decoration: none;
+  color: inherit;
+}
+
+.legal-page__brand img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: block;
+}
+
+.legal-page__brand-name {
+  font-family: var(--font-display, "Outfit", "Segoe UI", sans-serif);
+  font-weight: 700;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+
+.legal-page__article a:hover,
+.legal-page__article a:focus-visible {
+  text-decoration: underline;
+}
+
+.legal-page__main {
+  flex: 1;
+  padding: 2.25rem 0 3rem;
+}
+
+.legal-page__article {
+  background: var(--color-white, #ffffff);
+  border: 1px solid var(--color-border, #c5d0c8);
+  border-radius: var(--radius-lg, 14px);
+  padding: 1.75rem 1.35rem 2rem;
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(26, 46, 34, 0.06));
+}
+
+@media (min-width: 768px) {
+  .legal-page__article {
+    padding: 2.25rem 2.25rem 2.5rem;
+  }
+}
+
+.legal-page__kicker {
+  margin: 0 0 0.4rem;
+  color: var(--color-ink-muted, #4a5c50);
+  font-size: 0.875rem;
+}
+
+.legal-page__article h1 {
+  margin: 0 0 1rem;
+  font-family: var(--font-display, "Outfit", "Segoe UI", sans-serif);
+  font-size: clamp(1.85rem, 4vw, 2.35rem);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.legal-page__article h2 {
+  margin: 1.75rem 0 0.65rem;
+  font-family: var(--font-display, "Outfit", "Segoe UI", sans-serif);
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
+}
+
+.legal-page__article p,
+.legal-page__article li {
+  margin: 0 0 0.75rem;
+  color: var(--color-ink, #1a2e22);
+}
+
+.legal-page__article ul {
+  margin: 0 0 0.75rem;
+  padding-left: 1.2rem;
+}
+
+.legal-page__article a {
+  color: var(--color-forest, #2f5d3a);
+  font-weight: 600;
+}

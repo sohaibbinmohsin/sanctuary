@@ -35,6 +35,12 @@ const MODULE_DEFINITIONS: readonly ModuleDefinition[] = [
     description:
       'Donations, medical expense tracking, receipt proof verification.',
   },
+  {
+    id: 'donors',
+    label: 'Donors',
+    description:
+      'Monthly commitments, membership types, and gifts linked from the ledger.',
+  },
 ]
 
 export type OrganizationModulesCardProps = {

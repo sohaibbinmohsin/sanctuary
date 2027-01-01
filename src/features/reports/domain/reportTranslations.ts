@@ -138,8 +138,12 @@ export interface ReportTranslations {
   gpsCaptured: string
   captureGpsBtn: string
   photosHeading: string
+  photosHint: string
   uploadPhoto: string
   takePhoto: string
+  photoOnlyError: string
+  photosRequiredError: string
+  attachmentsCountLabel: string
 
   // Step 3 Contact
   phoneLabel: string
@@ -156,6 +160,11 @@ export interface ReportTranslations {
   summaryPhotos: string
   submitReportBtn: string
   submittingBtn: string
+  privacyPolicy: string
+  termsOfUse: string
+  legalNoticeBefore: string
+  legalNoticeAnd: string
+  legalNoticeAfter: string
 
   // Track Screen
   chiefComplaint: string
@@ -168,6 +177,13 @@ export interface ReportTranslations {
   supportAndFollow: string
   caseNotFoundTitle: string
   caseNotFoundDesc: string
+  caseRejectedTitle: string
+  caseRejectedBody: string
+  caseRejectedBodyNoReason: string
+  caseRejectedReasonLabel: string
+  caseResumeBtn: string
+  caseResumeBusy: string
+  caseResumeError: string
 
   // Tracking Field Labels & Fallbacks
   speciesLabel: string
@@ -271,9 +287,14 @@ export const TRANSLATIONS_EN: ReportTranslations = {
   gpsHint: 'Helps field rescue teams navigate directly to the animal in rural or unmapped areas.',
   gpsCaptured: 'GPS captured',
   captureGpsBtn: 'Share exact GPS location',
-  photosHeading: 'Photos of the animal or scene',
-  uploadPhoto: 'Add photo',
+  photosHeading: 'Photos or a short video of the animal or scene',
+  photosHint:
+    'At least 1 photo or video is required. You can attach up to 5 files, including at most 1 video of 30 seconds and 25 MB.',
+  uploadPhoto: 'Add photo or video',
   takePhoto: 'Take photo',
+  photoOnlyError: 'Please attach a photo or a short video.',
+  photosRequiredError: 'Please attach at least 1 photo or video to continue.',
+  attachmentsCountLabel: 'attached',
 
   phoneLabel: 'Mobile phone number',
   phonePlaceholder: '0300 1234567',
@@ -286,9 +307,14 @@ export const TRANSLATIONS_EN: ReportTranslations = {
   summaryCategory: 'Category',
   summaryAnimals: 'Animals',
   summaryLocation: 'Location',
-  summaryPhotos: 'Photos',
+  summaryPhotos: 'Photos and video',
   submitReportBtn: 'Submit Emergency Report',
   submittingBtn: 'Submitting report...',
+  privacyPolicy: 'Privacy policy',
+  termsOfUse: 'Terms of use',
+  legalNoticeBefore: 'By submitting, you agree to the ',
+  legalNoticeAnd: ' and ',
+  legalNoticeAfter: '.',
 
   chiefComplaint: 'Chief Complaint',
   animalDetails: 'Animal Details',
@@ -300,6 +326,13 @@ export const TRANSLATIONS_EN: ReportTranslations = {
   supportAndFollow: 'Support and follow their work',
   caseNotFoundTitle: 'Case not found',
   caseNotFoundDesc: 'We could not find a rescue report matching this reference number. It may still be syncing or the tracking link could be incorrect.',
+  caseRejectedTitle: 'This case was rejected',
+  caseRejectedBody: 'The responding team declined this report. The reason is below. If you disagree, you can resume the case.',
+  caseRejectedBodyNoReason: 'The responding team declined this report. If you disagree, you can resume the case.',
+  caseRejectedReasonLabel: 'Reason',
+  caseResumeBtn: 'Resume case',
+  caseResumeBusy: 'Resuming…',
+  caseResumeError: 'Could not resume this case. Try again.',
 
   speciesLabel: 'Species',
   animalCountLabel: 'Animal count',
@@ -401,9 +434,14 @@ export const TRANSLATIONS_UR: ReportTranslations = {
   gpsHint: 'اختیاری۔ ریسکیو ٹیموں کی فوری رہنمائی کے لیے انتہائی مفید ہے۔',
   gpsCaptured: 'لوکیشن محفوظ ہوگئی',
   captureGpsBtn: 'موجودہ لوکیشن حاصل کریں',
-  photosHeading: 'تصاویر شامل کریں (زیادہ سے زیادہ 5)',
-  uploadPhoto: 'تصویر اپلوڈ کریں',
+  photosHeading: 'جانور یا جگہ کی تصاویر یا مختصر ویڈیو',
+  photosHint:
+    'کم از کم 1 تصویر یا ویڈیو ضروری ہے۔ زیادہ سے زیادہ 5 فائلیں، جن میں 1 ویڈیو 30 سیکنڈ اور 25 ایم بی تک ہو سکتی ہے۔',
+  uploadPhoto: 'تصویر یا ویڈیو شامل کریں',
   takePhoto: 'کیمرے سے تصویر لیں',
+  photoOnlyError: 'براہ کرم تصویر یا مختصر ویڈیو منتخب کریں۔',
+  photosRequiredError: 'جاری رکھنے کے لیے کم از کم 1 تصویر یا ویڈیو منسلک کریں۔',
+  attachmentsCountLabel: 'منسلک',
 
   phoneLabel: 'فون نمبر',
   phonePlaceholder: '0300 1234567',
@@ -416,9 +454,14 @@ export const TRANSLATIONS_UR: ReportTranslations = {
   summaryCategory: 'نوعیت',
   summaryAnimals: 'جانور',
   summaryLocation: 'مقام',
-  summaryPhotos: 'تصاویر',
+  summaryPhotos: 'تصاویر اور ویڈیو',
   submitReportBtn: 'ریسکیو رپورٹ درج کریں',
   submittingBtn: 'رپورٹ بھیجی جا رہی ہے...',
+  privacyPolicy: 'رازداری کی پالیسی',
+  termsOfUse: 'استعمال کی شرائط',
+  legalNoticeBefore: 'رپورٹ بھیجنے سے آپ ',
+  legalNoticeAnd: ' اور ',
+  legalNoticeAfter: ' سے اتفاق کرتے ہیں۔',
 
   chiefComplaint: 'بنیادی مسئلہ',
   animalDetails: 'جانور کی تفصیلات',
@@ -430,6 +473,13 @@ export const TRANSLATIONS_UR: ReportTranslations = {
   supportAndFollow: 'ان کے کام کی حمایت اور پیروی کریں',
   caseNotFoundTitle: 'کیس نہیں ملا',
   caseNotFoundDesc: 'اس ریفرنس نمبر کا کوئی ریکارڈ نہیں ملا۔ یہ ابھی اپلوڈ ہو رہا ہو سکتا ہے یا لنک درست نہیں ہے۔',
+  caseRejectedTitle: 'یہ کیس مسترد کر دیا گیا',
+  caseRejectedBody: 'متعلقہ ٹیم نے یہ رپورٹ مسترد کی۔ وجہ نیچے درج ہے۔ اگر آپ متفق نہیں تو کیس دوبارہ شروع کر سکتے ہیں۔',
+  caseRejectedBodyNoReason: 'متعلقہ ٹیم نے یہ رپورٹ مسترد کی۔ اگر آپ متفق نہیں تو کیس دوبارہ شروع کر سکتے ہیں۔',
+  caseRejectedReasonLabel: 'وجہ',
+  caseResumeBtn: 'کیس دوبارہ شروع کریں',
+  caseResumeBusy: 'دوبارہ شروع ہو رہا ہے…',
+  caseResumeError: 'کیس دوبارہ شروع نہیں ہو سکا۔ دوبارہ کوشش کریں۔',
 
   speciesLabel: 'جانور کی قسم',
   animalCountLabel: 'تعداد',

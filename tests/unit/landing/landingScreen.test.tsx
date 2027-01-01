@@ -40,6 +40,19 @@ describe('LandingScreen animal welfare network', () => {
     expect(screen.getByText(/Pet Guardians and Owners/i)).toBeInTheDocument()
   })
 
+  it('lists Zakariyan Animal Welfare Society in the coalition directory', () => {
+    render(
+      <MemoryRouter>
+        <LandingScreen />
+      </MemoryRouter>
+    )
+    expect(screen.getByText('12 Active Partners')).toBeInTheDocument()
+    expect(screen.getByText('Zakariyan Animal Welfare Society (ZAWS)')).toBeInTheDocument()
+    expect(screen.getByText('BZU Multan')).toBeInTheDocument()
+    const logo = screen.getByAltText('Zakariyan Animal Welfare Society logo')
+    expect(logo).toHaveAttribute('src', '/partners/partner-zaws-bzu.png')
+  })
+
   it('contains no em-dashes anywhere in rendered body', () => {
     const { container } = render(
       <MemoryRouter>

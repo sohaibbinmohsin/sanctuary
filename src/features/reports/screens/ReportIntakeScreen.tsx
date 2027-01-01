@@ -46,6 +46,7 @@ import {
   type RescueReport,
   type CreateRescueReportInput,
 } from '@/features/reports/domain/rescueReports'
+import { createSubmitLock } from '@/shared/lib/submitLock'
 import { getLocalPhoto } from '@/features/photos/domain/photos'
 import { invalidateReportsCache } from '@/features/reports/domain/reportsCache'
 import { useConfirm } from '@/shared/ui/ConfirmDialog'
@@ -170,6 +171,7 @@ export function ReportIntakeScreen() {
   const [legalNotes, setLegalNotes] = useState('')
   const [stagedPhotos, setStagedPhotos] = useState<StagedPhoto[]>([])
   const [submitting, setSubmitting] = useState(false)
+  const submitLockRef = useRef(createSubmitLock())
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const confirm = useConfirm()
@@ -368,8 +370,10 @@ export function ReportIntakeScreen() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (!submitLockRef.current.tryAcquire()) return
     if (!db || !orgId) {
       setError('Database or organization not ready.')
+      submitLockRef.current.release()
       return
     }
 
@@ -389,16 +393,19 @@ export function ReportIntakeScreen() {
 
     if (!complaintTrimmed) {
       setError('Please provide a chief complaint or injury description.')
+      submitLockRef.current.release()
       return
     }
 
     if (!cityTrimmed) {
       setError('Please provide a city.')
+      submitLockRef.current.release()
       return
     }
 
     if (!areaTrimmed) {
       setError('Please provide a location area.')
+      submitLockRef.current.release()
       return
     }
 
@@ -407,18 +414,22 @@ export function ReportIntakeScreen() {
     if (isReporterRequired) {
       if (!reporterPhone.trim() || !phoneValidation.isValid) {
         setError(phoneValidation.error || 'Please enter a valid phone number (e.g. 0300 1234567).')
+        submitLockRef.current.release()
         return
       }
       if (!reporterName.trim()) {
         setError('Please enter the reporter name.')
+        submitLockRef.current.release()
         return
       }
       if (!reporterCnic.trim() || !cnicValidation.isValid) {
         setError(cnicValidation.error || 'Please enter a valid 13-digit CNIC (e.g. 42101-1234567-1).')
+        submitLockRef.current.release()
         return
       }
     } else if (reporterPhone.trim() && !phoneValidation.isValid) {
       setError(phoneValidation.error || 'Please enter a valid phone number (e.g. 0300 1234567).')
+      submitLockRef.current.release()
       return
     }
 
@@ -603,6 +614,7 @@ export function ReportIntakeScreen() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save rescue report.')
       setSubmitting(false)
+      submitLockRef.current.release()
     }
 
   }

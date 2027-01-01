@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { SortableStatusList } from '@/features/settings/components/SortableStatusList'
-import { SettingsCardHead } from '@/features/settings/components/SettingsCardHead'
+import {
+  SettingsCardHead,
+  SettingsCatalog,
+} from '@/features/settings/components/SettingsCardHead'
 import type { AnimalStatus } from '@/features/statuses/domain/statuses'
 
 describe('SortableStatusList', () => {
@@ -44,6 +47,7 @@ describe('SortableStatusList', () => {
         onLabelChange={vi.fn()}
         onInCareChange={vi.fn()}
         onHide={vi.fn()}
+        onUnhide={vi.fn()}
       />
     )
 
@@ -63,8 +67,42 @@ describe('SortableStatusList', () => {
     expect(inputs[2]).toHaveValue('Foster Trial')
 
     // Both Released and custom status have Hide buttons (Intake does not)
-    const hideButtons = screen.getAllByRole('button', { name: /hide/i })
+    const hideButtons = screen.getAllByRole('button', { name: 'Hide' })
     expect(hideButtons).toHaveLength(2)
+  })
+
+  it('keeps a hidden status visible, grayed out, with Unhide', () => {
+    const onUnhide = vi.fn()
+    render(
+      <SortableStatusList
+        statuses={[
+          ...mockStatuses,
+          {
+            id: 'st-hidden',
+            org_id: 'org-1',
+            label: 'Foster Hold',
+            sort_order: 4,
+            counts_as_in_care: 1,
+            archived: 1,
+            created_at: '2026-10-09T00:00:00Z',
+          },
+        ]}
+        onReorder={vi.fn()}
+        onRename={vi.fn()}
+        onLabelChange={vi.fn()}
+        onInCareChange={vi.fn()}
+        onHide={vi.fn()}
+        onUnhide={onUnhide}
+      />
+    )
+
+    const hiddenInput = screen.getByDisplayValue('Foster Hold')
+    expect(hiddenInput).toBeDisabled()
+    expect(hiddenInput.closest('.list-item')).toHaveClass('list-item--hidden')
+    fireEvent.click(screen.getByRole('button', { name: 'Unhide' }))
+    expect(onUnhide).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'st-hidden', label: 'Foster Hold' }),
+    )
   })
 })
 
@@ -93,5 +131,29 @@ describe('SettingsCardHead', () => {
 
     const doneBtn = screen.getByRole('button', { name: 'Done' })
     expect(doneBtn).toHaveClass('btn--primary')
+  })
+})
+
+describe('SettingsCatalog', () => {
+  it('keeps a hidden label visible and grayed out', () => {
+    render(
+      <SettingsCatalog
+        empty="No statuses yet."
+        groups={[
+          {
+            label: 'In care',
+            items: [
+              { id: 'st-1', name: 'Intake' },
+              { id: 'st-2', name: 'Foster Hold', hidden: true },
+            ],
+          },
+        ]}
+      />
+    )
+
+    expect(screen.getByText('Intake')).toBeInTheDocument()
+    const hidden = screen.getByText('Foster Hold')
+    expect(hidden).toBeInTheDocument()
+    expect(hidden.closest('li')).toHaveClass('settings-group__item--hidden')
   })
 })

@@ -96,4 +96,51 @@ describe('OpenRequestsSection', () => {
     })
     expect(screen.queryByText('PUB-R102')).not.toBeInTheDocument()
   })
+
+  it('presents a stored video proof thumbnail when the URL cannot be decoded as an image', async () => {
+    vi.spyOn(broadcastModule, 'listOpenPublicReports').mockResolvedValue([
+      {
+        id: 'req-video',
+        report_number: 'PUB-R137',
+        category: 'emergency',
+        species: 'Dog',
+        chief_complaint: 'Injured',
+        status: 'logged',
+        location_area: 'Gulberg III',
+        location_landmark: null,
+        city: 'Lahore',
+        latitude: null,
+        longitude: null,
+        life_stage: 'adult',
+        reporter_name: 'Usman Ali',
+        reporter_phone: '0300 1234567',
+        reporter_cnic: '42101-1234567-1',
+        animal_count: 1,
+        group_breakdown: null,
+        stage_logged_at: '2026-12-22T13:31:00Z',
+        created_at: '2026-12-22T13:31:00Z',
+        photos: [
+          {
+            id: '9179c1f0-9b50-4bd8-9833-d3d67f96f74e',
+            r2_key: 'https://cdn.example.com/public/reports/draft/video.jpg',
+          },
+        ],
+      },
+    ])
+
+    render(
+      <OpenRequestsSection
+        orgId="org-1"
+        serviceCities={['Lahore']}
+      />,
+    )
+
+    expect(await screen.findByText('PUB-R137')).toBeInTheDocument()
+    const img = screen.getByAltText('PUB-R137 preview')
+    fireEvent.error(img)
+    fireEvent.error(img)
+    const video = await screen.findByLabelText('PUB-R137 preview')
+    expect(video.tagName).toBe('VIDEO')
+    expect(video.getAttribute('src')).toContain('https://cdn.example.com/public/reports/draft/video.jpg')
+  })
 })

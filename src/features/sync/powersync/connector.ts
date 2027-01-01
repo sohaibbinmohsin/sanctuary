@@ -21,6 +21,8 @@ const TABLE_BOOLEAN_COLUMNS: Record<string, readonly string[]> = {
   treatments: ['hide_from_public'],
   ledger_categories: ['archived'],
   ledger_entries: ['is_anonymous', 'hide_from_public'],
+  membership_types: ['archived'],
+  donors: ['archived'],
   photos: ['local_only', 'verified'],
   ledger_attachments: ['local_only'],
   report_photos: ['local_only'],

@@ -67,4 +67,50 @@ describe('ReportFactsGrid', () => {
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: 'Report photo preview' })).not.toBeInTheDocument()
   })
+
+  it('plays stored video proof when the thumbnail URL cannot be decoded as an image', async () => {
+    mockDb.getAll.mockResolvedValue([
+      {
+        id: 'rp-video',
+        org_id: 'org-1',
+        report_id: 'rep-video',
+        r2_key: 'https://cdn.example.com/public/reports/draft/video.jpg',
+        local_only: 0,
+        upload_state: 'uploaded',
+        created_at: '2026-12-22T13:31:00Z',
+      },
+    ])
+
+    render(
+      <ReportFactsGrid
+        report={{
+          id: 'rep-video',
+          org_id: 'org-1',
+          report_number: 'PUB-R137',
+          category: 'emergency',
+          species: 'dog',
+          chief_complaint: 'Injured',
+          status: 'logged',
+          created_at: '2026-12-22T13:31:00Z',
+        } as any}
+      />,
+    )
+
+    const thumb = await screen.findByRole('button', { name: 'View proof photo 1' })
+    const img = thumb.querySelector('img')
+    expect(img).not.toBeNull()
+    fireEvent.error(img!)
+    fireEvent.error(img!)
+
+    const video = await screen.findByLabelText('Proof photo 1')
+    expect(video.tagName).toBe('VIDEO')
+    expect(video.getAttribute('src')).toContain('https://cdn.example.com/public/reports/draft/video.jpg')
+
+    fireEvent.click(thumb)
+    const dialog = await screen.findByRole('dialog', { name: 'Report photo preview' })
+    const player = dialog.querySelector('video')
+    expect(player).not.toBeNull()
+    expect(player).toHaveAttribute('controls')
+    expect(player).toHaveAttribute('src', 'https://cdn.example.com/public/reports/draft/video.jpg')
+  })
 })

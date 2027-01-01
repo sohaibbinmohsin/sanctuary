@@ -51,20 +51,31 @@ export default async function handler(req, res) {
   const rawCase = typeof req.query?.case === 'string' ? req.query.case.trim() : ''
 
   const isTrack = route === 'track'
+  const isLoss = route === 'loss'
   const caseId = rawCase ? rawCase.replace(/[^a-zA-Z0-9_-]/g, '') : ''
 
-  const title = isTrack
-    ? `Sanctuary | Track Rescue Case #${caseId || '...'}`
-    : 'Sanctuary | Report an Animal in Distress'
-  const description = isTrack
-    ? `Live dispatch and rescue tracking for Case #${caseId || '...'}. Real-time updates from field teams.`
-    : 'Emergency animal rescue reporting network. Log an injured, sick, or distressed animal with photos and location for rapid responder dispatch.'
-  const canonicalUrl = isTrack
-    ? `${ORIGIN}/report/track/${caseId}`
-    : `${ORIGIN}/report`
-  const ogImage = isTrack ? `${ORIGIN}/og-track.jpg` : `${ORIGIN}/og-report.jpg`
+  const title = isLoss
+    ? "Sanctuary | We're sorry for your loss"
+    : isTrack
+      ? `Sanctuary | Track Rescue Case #${caseId || '...'}`
+      : 'Sanctuary | Report an Animal in Distress'
+  const description = isLoss
+    ? 'A private place to share what happened after an animal has died. Staff use these notes to understand patterns and care for other animals.'
+    : isTrack
+      ? `Live dispatch and rescue tracking for Case #${caseId || '...'}. Real-time updates from field teams.`
+      : 'Emergency animal rescue reporting network. Log an injured, sick, or distressed animal with photos and location for rapid responder dispatch.'
+  const canonicalUrl = isLoss
+    ? `${ORIGIN}/report/loss`
+    : isTrack
+      ? `${ORIGIN}/report/track/${caseId}`
+      : `${ORIGIN}/report`
+  const ogImage = isLoss
+    ? `${ORIGIN}/og-loss.jpg`
+    : isTrack
+      ? `${ORIGIN}/og-track.jpg`
+      : `${ORIGIN}/og-report.jpg`
   const robotsValue =
-    !isTrack && ALLOW_REPORT_INDEXING ? 'index, follow' : 'noindex, nofollow'
+    !isTrack && !isLoss && ALLOW_REPORT_INDEXING ? 'index, follow' : 'noindex, nofollow'
 
   let html = ''
   try {

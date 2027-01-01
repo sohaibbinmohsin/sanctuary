@@ -280,7 +280,7 @@ export function LandingScreen() {
               <div className="dossier__header-left">
                 <h3>Operational Network</h3>
               </div>
-              <div className="dossier__count">09 Active Partners</div>
+              <div className="dossier__count">12 Active Partners</div>
             </div>
 
             <div className="dossier__list">
@@ -609,6 +609,117 @@ export function LandingScreen() {
                   <a
                     className="dossier__btn"
                     href="https://www.instagram.com/chai.streeties.uol/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>Follow work</span>
+                    <ArrowSquareOut size={14} weight="bold" aria-hidden />
+                  </a>
+                </div>
+              </article>
+
+              <article className="dossier__row">
+                <div className="dossier__index">10</div>
+                <div className="dossier__org">
+                  <div className="dossier__logo">
+                    <img
+                      src="/partners/partner-coco-cares.png"
+                      alt="Coco Cares Dog Shelter logo"
+                      width={44}
+                      height={44}
+                      loading="lazy"
+                    />
+                  </div>
+                  <div className="dossier__org-info">
+                    <h4>Coco Cares Dog Shelter</h4>
+                    <div className="dossier__org-meta">
+                      <span className="scope-tag">Shelter</span>
+                      <span>Multan</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="dossier__desc">
+                  Dog shelter in Multan providing safe housing, daily nutrition, rescue, and
+                  veterinary care for stray dogs facing culling and neglect.
+                </div>
+                <div className="dossier__action">
+                  <a
+                    className="dossier__btn"
+                    href="https://www.instagram.com/cococaresdogs/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>Follow work</span>
+                    <ArrowSquareOut size={14} weight="bold" aria-hidden />
+                  </a>
+                </div>
+              </article>
+
+              <article className="dossier__row">
+                <div className="dossier__index">11</div>
+                <div className="dossier__org">
+                  <div className="dossier__logo">
+                    <img
+                      src="/partners/partner-vets-care-club-uvas.png"
+                      alt="Vets Care Club UVAS logo"
+                      width={44}
+                      height={44}
+                      loading="lazy"
+                    />
+                  </div>
+                  <div className="dossier__org-info">
+                    <h4>Vets Care Club UVAS</h4>
+                    <div className="dossier__org-meta">
+                      <span className="scope-tag">Campus</span>
+                      <span>UVAS Lahore</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="dossier__desc">
+                  Student-led veterinary society at UVAS Lahore running free treatment and
+                  vaccination camps, animal welfare outreach, and humane education.
+                </div>
+                <div className="dossier__action">
+                  <a
+                    className="dossier__btn"
+                    href="https://www.instagram.com/vetscareclub/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>Follow work</span>
+                    <ArrowSquareOut size={14} weight="bold" aria-hidden />
+                  </a>
+                </div>
+              </article>
+
+              <article className="dossier__row">
+                <div className="dossier__index">12</div>
+                <div className="dossier__org">
+                  <div className="dossier__logo">
+                    <img
+                      src="/partners/partner-zaws-bzu.png"
+                      alt="Zakariyan Animal Welfare Society logo"
+                      width={44}
+                      height={44}
+                      loading="lazy"
+                    />
+                  </div>
+                  <div className="dossier__org-info">
+                    <h4>Zakariyan Animal Welfare Society (ZAWS)</h4>
+                    <div className="dossier__org-meta">
+                      <span className="scope-tag">Campus</span>
+                      <span>BZU Multan</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="dossier__desc">
+                  Student animal welfare society at Bahauddin Zakariya University in Multan, running
+                  feeding, vaccination, and awareness work for campus and street animals.
+                </div>
+                <div className="dossier__action">
+                  <a
+                    className="dossier__btn"
+                    href="https://www.instagram.com/zawsociety.bzu/"
                     target="_blank"
                     rel="noopener noreferrer"
                   >

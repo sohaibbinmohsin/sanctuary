@@ -5,6 +5,7 @@ export const RESERVED_PUBLIC_SLUGS = new Set([
   'onboarding',
   'animals',
   'ledger',
+  'donors',
   'dashboard',
   'settings',
   'checklist',
@@ -17,6 +18,8 @@ export const RESERVED_PUBLIC_SLUGS = new Set([
   'sw.js',
   'index.html',
   'report',
+  'privacy',
+  'terms',
 ])
 
 export function normalizePublicSlug(raw: string): string {

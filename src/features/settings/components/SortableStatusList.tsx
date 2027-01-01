@@ -28,6 +28,47 @@ type SortableStatusListProps = {
   onLabelChange: (id: string, label: string) => void
   onInCareChange: (id: string, countsAsInCare: boolean) => void
   onHide: (status: AnimalStatus) => void
+  onUnhide: (status: AnimalStatus) => void
+}
+
+function HiddenStatusRow({
+  status,
+  onUnhide,
+}: {
+  status: AnimalStatus
+  onUnhide: (status: AnimalStatus) => void
+}) {
+  return (
+    <div className="list-item row sortable-row list-item--hidden">
+      <span className="sortable-handle sortable-handle--spacer" aria-hidden />
+      <input
+        value={status.label ?? ''}
+        disabled
+        aria-label="Status name"
+        style={{ flex: 1, minWidth: '6rem' }}
+      />
+      <div style={{ minWidth: '8.5rem', flex: '0 0 auto' }}>
+        <SelectField
+          label="In care"
+          hideLabel
+          disabled
+          value={status.counts_as_in_care ? '1' : '0'}
+          options={[
+            { value: '1', label: 'In care' },
+            { value: '0', label: 'Not in care' },
+          ]}
+          onChange={() => undefined}
+        />
+      </div>
+      <Button
+        type="button"
+        variant="secondary"
+        onClick={() => onUnhide(status)}
+      >
+        Unhide
+      </Button>
+    </div>
+  )
 }
 
 function SortableStatusRow({
@@ -121,6 +162,7 @@ export function SortableStatusList({
   onLabelChange,
   onInCareChange,
   onHide,
+  onUnhide,
 }: SortableStatusListProps) {
   const active = useMemo(
     () => statuses.filter((s) => !s.archived),
@@ -152,16 +194,24 @@ export function SortableStatusList({
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <div>
-          {active.map((status) => (
-            <SortableStatusRow
-              key={status.id}
-              status={status}
-              onRename={onRename}
-              onLabelChange={onLabelChange}
-              onInCareChange={onInCareChange}
-              onHide={onHide}
-            />
-          ))}
+          {statuses.map((status) =>
+            status.archived ? (
+              <HiddenStatusRow
+                key={status.id}
+                status={status}
+                onUnhide={onUnhide}
+              />
+            ) : (
+              <SortableStatusRow
+                key={status.id}
+                status={status}
+                onRename={onRename}
+                onLabelChange={onLabelChange}
+                onInCareChange={onInCareChange}
+                onHide={onHide}
+              />
+            ),
+          )}
         </div>
       </SortableContext>
     </DndContext>
