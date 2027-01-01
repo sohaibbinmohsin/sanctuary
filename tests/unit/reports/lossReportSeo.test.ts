@@ -8,13 +8,15 @@ describe('loss report indexing', () => {
   it('keeps /report/loss out of the sitemap', () => {
     const sitemap = fs.readFileSync(path.resolve(process.cwd(), 'public/sitemap.xml'), 'utf8')
     expect(sitemap).not.toContain('/report/loss')
-    expect(sitemap).not.toContain('/report</loc>')
+    expect(sitemap).toContain('/report</loc>')
   })
 
-  it('does not change the held /report indexing flag', () => {
+  it('keeps /report indexing enabled while track and loss stay noindex', () => {
     const seoMeta = fs.readFileSync(path.resolve(process.cwd(), 'api/seo-meta.js'), 'utf8')
-    expect(seoMeta).toContain('const ALLOW_REPORT_INDEXING = false')
+    expect(seoMeta).toContain('const ALLOW_REPORT_INDEXING = true')
     expect(seoMeta).toContain("route === 'track'")
+    expect(seoMeta).toContain("route === 'loss'")
+    expect(seoMeta).toContain('!isTrack && !isLoss && ALLOW_REPORT_INDEXING')
   })
 
   it('rewrites /report/loss through seo-meta as a noindex loss route', () => {

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 // Set to true on Jan 1 via the scheduled indexing PR so /report is indexed by Google.
 // /report/track/* always remains noindex so individual rescue cases stay out of search results.
-const ALLOW_REPORT_INDEXING = false
+const ALLOW_REPORT_INDEXING = true
 
 const ORIGIN = 'https://sanctuary.themohsinproject.org'
 
